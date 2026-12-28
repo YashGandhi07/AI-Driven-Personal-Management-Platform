@@ -1,0 +1,34 @@
+# PostgreSQL, migrations and the API on http://localhost:8000 (docs at /docs). Local only, free.
+# First: scripts/new-secrets.sh > server/.env
+services:
+  db:
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_USER: avenure
+      POSTGRES_DB: avenure
+      POSTGRES_PASSWORD: ${AVENURE_OWNER_DB_PASSWORD:?run scripts/new-secrets.sh}
+      AVENURE_APP_DB_PASSWORD: ${AVENURE_APP_DB_PASSWORD:?run scripts/new-secrets.sh}
+    volumes:
+      - pgdata:/var/lib/postgresql
+      - ./db:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U avenure"]
+      interval: 2s
+      retries: 30
+  migrate:
+    build: .
+    command: ["alembic", "upgrade", "head"]
+    environment:
+      AVENURE_MIGRATION_DATABASE_URL: postgresql+psycopg://avenure:${AVENURE_OWNER_DB_PASSWORD}@db:5432/avenure
+    depends_on: { db: { condition: service_healthy } }
+  api:
+    build: .
+    environment:
+      AVENURE_DATABASE_URL: postgresql+psycopg://avenure_app:${AVENURE_APP_DB_PASSWORD}@db:5432/avenure
+      AVENURE_JWT_SECRET: ${AVENURE_JWT_SECRET}
+      AVENURE_HMAC_KEY: ${AVENURE_HMAC_KEY}
+      AVENURE_DATA_KEY: ${AVENURE_DATA_KEY}
+    ports: ["127.0.0.1:8000:8000"]
+    depends_on: { migrate: { condition: service_completed_successfully } }
+volumes:
+  pgdata:
