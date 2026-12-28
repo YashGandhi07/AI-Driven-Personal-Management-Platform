@@ -13,13 +13,30 @@ from app.security import encrypt
 from .conftest import APP
 
 
+@pytest.fixture
+def account(account, client):
+    """An account that turned sync on. The epoch travels with its headers."""
+    def make(*a, **kw):
+        h = account(*a, **kw)
+        return h | {"X-Epoch": client.put("/v1/sync", headers=h, json={"on": True}).json()["epoch"]}
+    return make
+
+
+def post(client, h, changes):
+    return client.post("/v1/sync/push", headers=h, json={"epoch": h["X-Epoch"], "changes": list(changes)})
+
+
+def fetch(client, h, since=0):
+    return client.get(f"/v1/sync/pull?since={since}&epoch={h['X-Epoch']}", headers=h)
+
+
 def change(id_=None, base=0, data=None, kind="task", mutation=None, **over):
     return {"kind": kind, "id": str(id_ or uuid.uuid4()), "mutation": mutation or str(uuid.uuid4()), "baseVersion": base,
             "payload": json.dumps(data if data is not None else {"title": "x"})} | over
 
 
 def push(client, h, *changes):
-    r = client.post("/v1/sync/push", headers=h, json={"changes": list(changes)})
+    r = post(client, h, changes)
     assert r.status_code == 200, r.text
     return r.json()["results"]
 
@@ -27,7 +44,7 @@ def push(client, h, *changes):
 def pull(client, h, since=0):
     out = []
     while True:
-        page = client.get(f"/v1/sync/pull?since={since}", headers=h).json()
+        page = fetch(client, h, since).json()
         out += page["records"]
         since = page["cursor"]
         if not page["more"]:
@@ -79,22 +96,22 @@ def test_big_records_are_split_over_pages(client, account):
     h = account()
     for _ in range(4):
         push(client, h, *[change(data={"note": "n" * 60_000}) for _ in range(20)])
-    first = client.get("/v1/sync/pull", headers=h).json()
+    first = fetch(client, h).json()
     assert first["more"] and len(first["records"]) < 80 and len(pull(client, h)[0]) == 80
 
 
 @pytest.mark.parametrize("bad", [{"payload": "not json"}, {"payload": "[1]"}, {"payload": "x" * 70_000}, {"kind": "Task; drop"}, {"kind": ""}, {"id": "1"}, {"baseVersion": -1}, {"mutation": "x"}])
 def test_malformed_changes_are_refused_whole(client, account, bad):
     h = account()
-    assert client.post("/v1/sync/push", headers=h, json={"changes": [change(), change() | bad]}).status_code == 422
+    assert post(client, h, [change(), change() | bad]).status_code == 422
     assert pull(client, h)[0] == []
 
 
 def test_limits(client, account, monkeypatch):
     h = account()
-    assert client.post("/v1/sync/push", headers=h, json={"changes": [change() for _ in range(101)]}).status_code == 422
+    assert post(client, h, [change() for _ in range(101)]).status_code == 422
     monkeypatch.setattr(settings(), "max_records", 2)
-    assert client.post("/v1/sync/push", headers=h, json={"changes": [change() for _ in range(3)]}).status_code == 413
+    assert post(client, h, [change() for _ in range(3)]).status_code == 413
     assert pull(client, h)[0] == []
 
 
@@ -141,7 +158,7 @@ def test_records_are_encrypted_and_bound_to_their_place(client, account, databas
     with database.connect() as d:
         assert b"private" not in bytes(d.execute(text("select payload from records")).scalar())
         d.execute(text("update records set payload = :p"), {"p": encrypt("{}", f"{uuid.uuid4()}:task:{c['id']}")})
-    assert client.get("/v1/sync/pull", headers=h).status_code == 500                 # a swapped blob is refused, not shown
+    assert fetch(client, h).status_code == 500                 # a swapped blob is refused, not shown
     assert client.get("/v1/me", headers=h).json()["id"] == uid
 
 
@@ -156,7 +173,7 @@ def test_a_failed_commit_is_never_acknowledged(client, account, monkeypatch):
         raise RuntimeError("disk full")
     event.listen(db.factory().class_, "before_commit", fail)
     try:
-        r = client.post("/v1/sync/push", headers=h, json={"changes": [change()]})
+        r = post(client, h, [change()])
     finally:
         event.remove(db.factory().class_, "before_commit", fail)
     assert r.status_code == 500
@@ -207,8 +224,26 @@ def test_racing_edits_of_one_record_accept_exactly_one(client, account):
     assert sorted(results) == ["applied"] + ["conflict"] * 7
 
 
-def test_the_synced_copy_can_be_removed_without_the_account(client, account):
+def test_nothing_is_kept_before_sync_is_turned_on(client, account, database):
+    h = account()
+    client.put("/v1/sync", headers=h, json={"on": False})
+    assert (post(client, h, [change()]).status_code, fetch(client, h).json()["detail"]) == (403, "sync_off")
+
+
+def test_turning_sync_off_removes_the_copy_and_other_devices_start_over(client, account, database):
+    h = account()
+    push(client, h, change(), change())
+    client.put("/v1/sync", headers=h, json={"on": False})
+    with database.connect() as c:
+        assert c.execute(text("select count(*) from records")).scalar() == 0
+    epoch = client.put("/v1/sync", headers=h, json={"on": True}).json()["epoch"]
+    old = fetch(client, h, 2)                                                       # another device, still on the old copy
+    assert old.status_code == 409 and old.json()["detail"] == {"reason": "sync_reset", "epoch": epoch} and epoch != h["X-Epoch"]
+    assert post(client, h, [change()]).status_code == 409
+    assert push(client, h | {"X-Epoch": epoch}, change())[0]["status"] == "applied"
+
+
+def test_turning_sync_on_twice_changes_nothing(client, account):
     h = account()
     push(client, h, change())
-    assert client.delete("/v1/me/synced-data", headers=h).status_code == 204
-    assert pull(client, h)[0] == [] and client.get("/v1/me", headers=h).status_code == 200
+    assert client.put("/v1/sync", headers=h, json={"on": True}).json()["epoch"] == h["X-Epoch"] and len(pull(client, h)[0]) == 1

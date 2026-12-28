@@ -1,4 +1,5 @@
 import hashlib
+import secrets
 from datetime import UTC, datetime, timedelta
 
 import jwt
@@ -110,20 +111,35 @@ def test_a_code_for_one_purpose_or_person_is_useless_for_another(client, account
     assert client.post("/v1/auth/reset-password", json={"address": "other@example.com", "code": code, "new_password": "taken over passphrase"}).status_code == 400
 
 
+def refresh(client, old, new):
+    return client.post("/v1/auth/refresh", json={"refresh_token": old, "next_token": new})
+
+
 def test_refresh_rotates_and_a_copied_token_ends_the_session(client, account):
-    h = account()
-    second = client.post("/v1/auth/refresh", json={"refresh_token": h["X-Refresh"]}).json()
-    assert client.get("/v1/me", headers=bearer(second)).status_code == 200
-    assert client.post("/v1/auth/refresh", json={"refresh_token": h["X-Refresh"]}).status_code == 401
-    assert client.post("/v1/auth/refresh", json={"refresh_token": second["refresh_token"]}).status_code == 401
-    assert client.get("/v1/me", headers=bearer(second)).status_code == 401
+    h, second = account(), secrets.token_urlsafe(32)
+    fresh = refresh(client, h["X-Refresh"], second)
+    assert client.get("/v1/me", headers=bearer(fresh.json())).status_code == 200
+    assert refresh(client, h["X-Refresh"], secrets.token_urlsafe(32)).status_code == 401          # a thief with the old one
+    assert refresh(client, second, secrets.token_urlsafe(32)).status_code == 401
+    assert client.get("/v1/me", headers=bearer(fresh.json())).status_code == 401
+
+
+def test_a_lost_refresh_answer_can_be_asked_for_again(client, account):
+    old, new = account()["X-Refresh"], secrets.token_urlsafe(32)
+    assert [refresh(client, old, new).status_code for _ in range(3)] == [200] * 3
+    assert refresh(client, new, secrets.token_urlsafe(32)).status_code == 200
+
+
+@pytest.mark.parametrize("new", ["", "short", "x" * 42, "y" * 101])
+def test_a_weak_next_token_is_refused(client, account, new):
+    assert refresh(client, account()["X-Refresh"], new).status_code == 422
 
 
 def test_sign_out_takes_effect_immediately(client, account):
     h = account()
     assert client.post("/v1/auth/logout", headers=h).status_code == 204
     assert client.get("/v1/me", headers=h).status_code == 401
-    assert client.post("/v1/auth/refresh", json={"refresh_token": h["X-Refresh"]}).status_code == 401
+    assert refresh(client, h["X-Refresh"], secrets.token_urlsafe(32)).status_code == 401
 
 
 def test_devices_can_be_seen_and_signed_out(client, account):
@@ -310,7 +326,10 @@ def test_a_provider_that_is_not_set_up_says_so(client, monkeypatch):
 def test_delete_account_removes_every_row(client, account, database):
     h = account()
     two_factor(client, h)
-    client.post("/v1/sync/push", headers=h, json={"changes": [{"kind": "task", "id": "00000000-0000-4000-8000-000000000001", "mutation": "mutation-1", "baseVersion": 0, "payload": "{}"}]})
+    epoch = client.put("/v1/sync", headers=h, json={"on": True}).json()["epoch"]
+    client.post("/v1/sync/push", headers=h, json={"epoch": epoch, "changes": [{"kind": "task", "id": "00000000-0000-4000-8000-000000000001", "mutation": "mutation-1", "baseVersion": 0, "payload": "{}"}]})
+    with database.connect() as c:
+        assert c.execute(text("select count(*) from records")).scalar() == 1
     assert client.request("DELETE", "/v1/me", headers=h, json={"confirm": "yes", "password": PASSWORD}).status_code == 400
     assert client.request("DELETE", "/v1/me", headers=h, json={"confirm": "DELETE", "password": "wrong one!"}).status_code == 400
     assert client.request("DELETE", "/v1/me", headers=h, json={"confirm": "DELETE", "password": PASSWORD}).status_code == 204

@@ -67,6 +67,7 @@ class MfaLogin(BaseModel):
 
 class Refresh(BaseModel):
     refresh_token: str = Field(max_length=200)
+    next_token: str = Field(pattern=r"^[A-Za-z0-9_-]{43,100}$")     # 32 random bytes chosen and saved by the app beforehand
 
 
 class Reset(BaseModel):
@@ -109,5 +110,10 @@ class Change(BaseModel):
     payload: str | None = Field(None, max_length=65_536)
 
 
+class SyncSwitch(BaseModel):
+    on: bool
+
+
 class PushBody(BaseModel):
+    epoch: uuid.UUID | None = None
     changes: list[Change] = Field(max_length=100)

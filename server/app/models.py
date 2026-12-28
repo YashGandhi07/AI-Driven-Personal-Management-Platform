@@ -104,7 +104,9 @@ class SyncState(Base):
     """One row per account. Locking it puts that account's writes in one order, so a reader never skips one."""
     __tablename__ = "sync_state"
     user_id: Mapped[uuid.UUID] = _owner(primary_key=True)
-    seq: Mapped[int] = mapped_column(BigInteger, default=0)
+    seq: Mapped[int] = mapped_column(BigInteger)
+    epoch: Mapped[uuid.UUID]                                                    # changes when the server's copy starts over
+    enabled: Mapped[bool]
 
 
 class Stored(Base):

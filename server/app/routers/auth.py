@@ -129,20 +129,26 @@ def mfa(body: sc.MfaLogin, request: Request):
 
 @router.post("/refresh")
 def refresh(body: sc.Refresh, request: Request):
-    """Each refresh token works once. An already used one means it was copied, so that session ends."""
+    """Each refresh token works once. An already used one means it was copied, so that session ends.
+
+    The app chooses the next token and saves it before asking. If the answer gets lost, it asks again with the same pair
+    and gets the same result, so a dropped connection is never mistaken for a copied token."""
     _per_ip(request, "refresh", 120)
-    h = sec.token_hash(body.refresh_token)
+    h, new = sec.token_hash(body.refresh_token), sec.token_hash(body.next_token)
+    if h == new:
+        raise HTTPException(422, "The next token must be a new one.")
     with scoped(auth=True) as s:                         # commits the revocation below before answering 401
         sess = s.execute(select(DeviceSession).where(DeviceSession.refresh_hash == h).with_for_update()).scalar()
         if sess is None:
             reused = s.execute(select(DeviceSession).where(DeviceSession.previous_refresh_hash == h).with_for_update()).scalar()
             if reused and reused.revoked_at is None:
+                if reused.refresh_hash == new and reused.refresh_expires_at > sec.now():
+                    return sv.tokens(reused.user_id, reused.id)
                 reused.revoked_at = sec.now()
                 sv.event("refresh_reuse_revoked", reused.user_id, request, s)
         elif not sess.revoked_at and sess.refresh_expires_at > sec.now():
-            new = sec.new_refresh_token()
-            sess.previous_refresh_hash, sess.refresh_hash, sess.last_seen_at = h, sec.token_hash(new), sec.now()
-            return sv.tokens(sess.user_id, sess.id, new)
+            sess.previous_refresh_hash, sess.refresh_hash, sess.last_seen_at = h, new, sec.now()
+            return sv.tokens(sess.user_id, sess.id)
     raise UNAUTHORIZED
 
 

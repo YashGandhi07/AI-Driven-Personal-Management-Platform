@@ -83,7 +83,9 @@ create table rate_limits (
 );
 create table sync_state (
     user_id uuid primary key references users(id) on delete cascade,
-    seq bigint not null default 0
+    seq bigint not null default 0,
+    epoch uuid not null default gen_random_uuid(),
+    enabled boolean not null default false
 );
 create table records (
     user_id uuid not null references users(id) on delete cascade,

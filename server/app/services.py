@@ -143,12 +143,11 @@ def start_session(s: Session, user: User, device: dict) -> dict:
                          refresh_expires_at=sec.now() + timedelta(days=settings().refresh_days))
     s.add(sess)
     s.flush()
-    return tokens(user.id, sess.id, refresh)
+    return tokens(user.id, sess.id) | {"refresh_token": refresh}
 
 
-def tokens(user_id: uuid.UUID, session_id: uuid.UUID, refresh: str) -> dict:
-    return {"access_token": sec.access_token(user_id, session_id), "refresh_token": refresh,
-            "expires_in": settings().access_minutes * 60, "session_id": str(session_id)}
+def tokens(user_id: uuid.UUID, session_id: uuid.UUID) -> dict:
+    return {"access_token": sec.access_token(user_id, session_id), "expires_in": settings().access_minutes * 60, "session_id": str(session_id)}
 
 
 PROVIDERS = {

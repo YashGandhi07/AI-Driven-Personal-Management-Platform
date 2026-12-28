@@ -2,11 +2,16 @@
 
 A change says which version it was based on. If that is no longer the current one, nothing is written and the current
 record comes back, so no accepted change is ever overwritten unseen. Sending the same change again (same mutation id)
-has no further effect."""
-import json
+has no further effect.
 
-from fastapi import APIRouter, HTTPException, Query
-from sqlalchemy import func, select
+Nothing is accepted until the person turns sync on. The epoch names one continuous copy: after the copy was removed, or
+the server was restored from a backup (scripts: update sync_state set epoch = gen_random_uuid()), it changes. A device
+that still knows the old one is told to start over, instead of comparing versions that no longer mean the same."""
+import json
+import uuid
+
+from fastapi import APIRouter, HTTPException, Query, Request
+from sqlalchemy import delete, func, select
 from sqlalchemy.dialects.postgresql import insert
 
 from .. import schemas as sc
@@ -29,9 +34,28 @@ def _shown(r: Stored) -> dict:
             "payload": None if r.payload is None else sec.decrypt(r.payload, _place(r))}
 
 
-def _locked(c: Caller) -> SyncState:
-    c.db.execute(insert(SyncState).values(user_id=c.user.id, seq=0).on_conflict_do_nothing())
-    return c.db.execute(select(SyncState).with_for_update()).scalar_one()
+def _state(c: Caller, epoch: uuid.UUID | None, lock: bool = False) -> SyncState:
+    query = select(SyncState)
+    state = c.db.execute(query.with_for_update() if lock else query).scalar()
+    if state is None or not state.enabled:
+        raise HTTPException(403, "sync_off")
+    if state.epoch != epoch:
+        raise HTTPException(409, {"reason": "sync_reset", "epoch": str(state.epoch)})
+    return state
+
+
+@router.put("")
+def switch(body: sc.SyncSwitch, request: Request, c: SignedIn):
+    """Turning sync off removes the server's copy. Every device keeps its own data and stops syncing."""
+    c.db.execute(insert(SyncState).values(user_id=c.user.id, seq=0, epoch=uuid.uuid4(), enabled=False).on_conflict_do_nothing())
+    state = c.db.execute(select(SyncState).with_for_update()).scalar_one()
+    if state.enabled and not body.on:
+        c.db.execute(delete(Stored))
+        state.epoch = uuid.uuid4()
+    if state.enabled != body.on:
+        sv.event("sync_on" if body.on else "sync_off", c.user.id, request, c.db)
+    state.enabled = body.on
+    return {"on": state.enabled, "epoch": state.epoch}
 
 
 @router.post("/push")
@@ -43,7 +67,7 @@ def push(body: sc.PushBody, c: SignedIn):
                 raise ValueError
         except ValueError:
             raise HTTPException(422, "A record must be a JSON object.") from None
-    state = _locked(c)
+    state = _state(c, body.epoch, lock=True)
     count = c.db.execute(select(func.count()).select_from(Stored)).scalar_one()
     results = []
     for x in body.changes:
@@ -69,8 +93,9 @@ def push(body: sc.PushBody, c: SignedIn):
 
 
 @router.get("/pull")
-def pull(c: SignedIn, since: int = Query(0, ge=0, le=2**62)):
+def pull(c: SignedIn, since: int = Query(0, ge=0, le=2**62), epoch: uuid.UUID | None = None):
     sv.limit(f"sync:{c.user.id}", 600, 300)
+    _state(c, epoch)
     rows = c.db.execute(select(Stored).where(Stored.seq > since).order_by(Stored.seq).limit(PAGE + 1)).scalars().all()
     page, size = [], 0
     for r in rows[:PAGE]:

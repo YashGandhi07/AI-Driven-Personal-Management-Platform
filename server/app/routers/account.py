@@ -222,14 +222,6 @@ def export(c: SignedIn):
             "records": [{"kind": r.kind, "id": r.id, "updated_at": r.updated_at, "data": json.loads(sec.decrypt(r.payload, f"{r.user_id}:{r.kind}:{r.id}"))} for r in rows]}
 
 
-@router.delete("/synced-data", status_code=204)
-def delete_synced(c: SignedIn):
-    """Turning sync off with "remove the copy on the server". The account stays."""
-    from ..models import SyncState
-    c.db.execute(delete(Stored))
-    c.db.execute(delete(SyncState))
-
-
 @router.delete("", status_code=204)
 def delete_account(body: sc.Delete, c: SignedIn):
     if body.confirm != "DELETE":
