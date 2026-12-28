@@ -29,9 +29,9 @@ screen for each, laid out as in the later page, with every row from both.
 - The lime ranges from `#B1F14E` to `#E0FF1F`. One value is used everywhere: `#DBFA2B`, from the main Today screen.
 - Pages show example data (12h 45m of focus, $184.50). The app shows only the person's own data and an empty state without it.
 
-## What comes from LYRA
+## Reused from earlier work
 
-Copied, renamed and trimmed; LYRA itself is unchanged.
+Parts of an earlier app of mine, trimmed to what the design needs.
 
 | Reused | Not reused, and why |
 |--------|---------------------|

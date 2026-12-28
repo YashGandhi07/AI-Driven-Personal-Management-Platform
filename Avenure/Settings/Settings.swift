@@ -188,6 +188,7 @@ struct PermissionsView: View {
 }
 
 struct SupportView: View {
+    var links = true                                       // false where there is nothing to navigate in
     @Environment(\.openURL) private var openURL
     private let questions = [
         ("Where is my data?", "Encrypted on this device. If you sign in and turn on sync, an encrypted copy is kept on the Avenure server so your other devices can fetch it. Chats, photos, Apple Health and Apple Calendar data are never synced."),
@@ -201,7 +202,7 @@ struct SupportView: View {
             // shortcut: no support address is set yet; put it in AVENURE_SUPPORT before release.
             if let a = Bundle.main.object(forInfoDictionaryKey: "AvenureSupport") as? String, !a.isEmpty { Button("Contact support") { openURL(URL(string: "mailto:" + a)!) }.buttonStyle(.main) }
             else { Text("Contacting support isn't set up in this version.").foregroundStyle(Ink.quiet) }
-            VStack(spacing: 10) { NavigationLink(value: Route.legal("Terms of Service")) { Rows { Row("Terms of Service", icon: "doc.text") } }; NavigationLink(value: Route.legal("Privacy Policy")) { Rows { Row("Privacy Policy", icon: "checkmark.shield") } }; NavigationLink(value: Route.legal("Credits")) { Rows { Row("Credits", icon: "info.circle") } } }.buttonStyle(.quiet)
+            if links { VStack(spacing: 10) { NavigationLink(value: Route.legal("Terms of Service")) { Rows { Row("Terms of Service", icon: "doc.text") } }; NavigationLink(value: Route.legal("Privacy Policy")) { Rows { Row("Privacy Policy", icon: "checkmark.shield") } }; NavigationLink(value: Route.legal("Credits")) { Rows { Row("Credits", icon: "info.circle") } } }.buttonStyle(.quiet) }
             Text("Version \(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "")").font(.footnote).foregroundStyle(Ink.quiet)
         }
     }

@@ -15,7 +15,7 @@ if [ "${1:-}" = --keep-running ]; then
   export AVENURE_DATABASE_URL=$AVENURE_TEST_APP_URL AVENURE_MIGRATION_DATABASE_URL=$AVENURE_TEST_OWNER_URL
   export AVENURE_JWT_SECRET=$(openssl rand -hex 32) AVENURE_HMAC_KEY=$(openssl rand -hex 32) AVENURE_DATA_KEY=$(openssl rand -base64 32)
   $py -m alembic upgrade head
-  $py -m uvicorn app.main:app --port 8791 2>&1 | tee "${AVENURE_LOG:-/dev/null}"
+  $py -m uvicorn app.main:app --port "${AVENURE_HTTP_PORT:-8791}" 2>&1 | tee "${AVENURE_LOG:-/dev/null}"
 else
   $py -m pytest -q "$@"
 fi

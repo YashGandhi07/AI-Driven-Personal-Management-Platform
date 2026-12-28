@@ -41,7 +41,7 @@ import SwiftUI
         if EKEventStore.authorizationStatus(for: .reminder) == .fullAccess {
             let p = events.predicateForIncompleteReminders(withDueDateStarting: nil, ending: nil, calendars: nil)
             let list: [(String, String, Date?)] = await withCheckedContinuation { k in
-                events.fetchReminders(matching: p) { r in k.resume(returning: (r ?? []).prefix(100).map { ($0.calendarItemIdentifier, $0.title ?? "Reminder", $0.dueDateComponents.flatMap { Calendar.current.date(from: $0) }) }) }
+                events.fetchReminders(matching: p) { @Sendable r in k.resume(returning: (r ?? []).prefix(100).map { ($0.calendarItemIdentifier, $0.title ?? "Reminder", $0.dueDateComponents.flatMap { Calendar.current.date(from: $0) }) }) }
             }
             identifiers = [:]
             reminders = list.map { id, title, due in var t = TaskItem(title: title, due: due); t.id = UUID(stable: "reminder|" + id); identifiers[t.id] = id; return t }

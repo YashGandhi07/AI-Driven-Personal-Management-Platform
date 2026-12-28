@@ -2,6 +2,7 @@ import Foundation
 
 public struct ServerError: LocalizedError, Equatable {
     public var status: Int, message: String
+    public init(status: Int, message: String) { self.status = status; self.message = message }
     public var errorDescription: String? { message }
     /// The change needs a recent password or code.
     public var needsConfirmation: Bool { status == 403 && message == "confirm_identity" }

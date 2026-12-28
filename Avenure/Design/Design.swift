@@ -3,11 +3,12 @@ import AvenureKit
 
 /// The approved design's values. Dark is the design; light keeps the same roles.
 enum Ink {
-    private static func pair(_ dark: Color, _ light: Color) -> Color {
+    // SwiftUI may ask for these on its drawing thread, so the closures must not belong to the main actor.
+    nonisolated private static func pair(_ dark: Color, _ light: Color) -> Color {
         #if os(iOS)
-        Color(UIColor { $0.userInterfaceStyle == .light ? UIColor(light) : UIColor(dark) })
+        Color(UIColor { @Sendable in $0.userInterfaceStyle == .light ? UIColor(light) : UIColor(dark) })
         #else
-        Color(NSColor(name: nil) { $0.bestMatch(from: [.aqua, .darkAqua]) == .aqua ? NSColor(light) : NSColor(dark) })
+        Color(NSColor(name: nil) { @Sendable in $0.bestMatch(from: [.aqua, .darkAqua]) == .aqua ? NSColor(light) : NSColor(dark) })
         #endif
     }
     static let ground = pair(.black, Color(red: 0.957, green: 0.957, blue: 0.949))
