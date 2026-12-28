@@ -4,7 +4,7 @@
 dir=$1; shift; mkdir -p "$dir"
 app=${AVENURE_BUILD:-${TMPDIR:-/tmp}/avenure-build}/ios/Build/Products/Debug-iphonesimulator/Avenure.app
 xcrun simctl status_bar booted override --time 9:41 --batteryState charged --batteryLevel 100 --cellularBars 4 --wifiBars 3
-xcrun simctl install booted "$app"
+xcrun simctl install booted "$app" || exit 1
 for s in "$@"; do
   sample=-sample; [ "$s" = welcome ] && sample=
   xcrun simctl launch --terminate-running-process booted app.avenure.life -uitest $sample -route "$s" $EXTRA >/dev/null

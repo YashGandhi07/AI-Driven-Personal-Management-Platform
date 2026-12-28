@@ -30,7 +30,7 @@ struct TodayView: View {
                     WeatherTile()
                     ZStack(alignment: .trailing) {
                         Button { nav.go(.schedule) } label: {
-                            Tile(symbol: "calendar", title: now.short, detail: day.count == 1 ? "1 event" : "\(day.count) events")
+                            Tile(symbol: "calendar", title: now.short, detail: day.count == 1 ? "1 event" : "\(day.count) events", room: 30)
                         }
                         .buttonStyle(.quiet).accessibilityIdentifier("open-schedule")
                         IconButton(symbol: "bell", label: "Notifications", badge: store.notices.contains { !$0.read }) { nav.go(.notifications) }.padding(.trailing, 4)
@@ -86,12 +86,12 @@ struct MoreMenu: View {
 }
 
 struct Tile: View {
-    let symbol: String; let title: String; let detail: String
+    let symbol: String; let title: String; let detail: String; var room: CGFloat = 0
     var body: some View {
         HStack(spacing: 11) {
             Image(systemName: symbol).font(.title3).symbolRenderingMode(symbol == "calendar" ? .monochrome : .multicolor).frame(width: 28).accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) { Text(title).font(.subheadline.weight(.semibold)); Text(detail).font(.footnote).foregroundStyle(Ink.quiet) }.lineLimit(1).minimumScaleFactor(0.7)
-            Spacer(minLength: 0)
+            Spacer(minLength: room)
         }
         .padding(.horizontal, 12).frame(minHeight: 62).background(Ink.card, in: .rect(cornerRadius: 14)).overlay { RoundedRectangle(cornerRadius: 14).strokeBorder(Ink.line) }.contentShape(.rect).accessibilityElement(children: .combine)
     }

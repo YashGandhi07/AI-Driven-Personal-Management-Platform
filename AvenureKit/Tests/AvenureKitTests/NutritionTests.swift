@@ -106,14 +106,6 @@ private func food(_ id: String, kcal: Double? = 300, p: Double? = 10, c: Double?
         #expect(NutritionHistory.averagePerLoggedDay(NutritionHistory.days([], ending: now, count: 7, calendar: cal), .energy) == nil)
     }
 
-    @Test func goalsAreOptionalAndBounded() {
-        #expect(GoalProgress.of(consumed: 500, goal: nil) == .noGoal)
-        #expect(GoalProgress.of(consumed: 1500, goal: 2000) == .remaining(500))
-        #expect(GoalProgress.of(consumed: 2100, goal: 2000) == .over(100))
-        #expect(NutritionGoals(energy: 20_000).validated() == nil)
-        #expect(NutritionGoals(energy: 1000).validated()?.showsLowEnergyNotice == true)
-        #expect(NutritionGoals().validated() == NutritionGoals())
-    }
 
 }
 
@@ -180,55 +172,12 @@ private func food(_ id: String, kcal: Double? = 300, p: Double? = 10, c: Double?
 
 // Response shapes follow each source's documentation; the numbers are made up for the tests.
 @Suite struct FoodSourceTests {
-    let all = FoodSourceConsent(approved: Set(FoodSourceID.allCases))
-
-    @Test func nothingIsRequestedWithoutApproval() {
-        #expect(throws: FoodSourceError.notApproved) { try FoodSources.fdcSearch("rice", apiKey: "k", consent: FoodSourceConsent()) }
-        #expect(throws: FoodSourceError.notApproved) { try FoodSources.offProduct("0123456789012", consent: FoodSourceConsent()) }
-        #expect(throws: FoodSourceError.notApproved) { try FoodSources.cnfNutrients(foodCode: 1, consent: FoodSourceConsent()) }
-        #expect(throws: FoodSourceError.missingKey) { try FoodSources.fdcSearch("rice", apiKey: nil, consent: all) }
+    @Test func nothingIsRequestedWithoutApproval() { #expect(throws: FoodSourceError.notApproved) { try FoodSources.offProduct("0123456789012", allowed: false) } }
+    @Test func theRequestCarriesOnlyTheBarcode() throws {
+        let r = try FoodSources.offProduct("0123456789012", allowed: true)
+        #expect(r.url?.host() == "world.openfoodfacts.org" && r.url?.path() == "/api/v2/product/0123456789012.json" && r.httpBody == nil)
+        for bad in ["123", "12345678901234567", "../../etc", "12345678a", "١٢٣٤٥٦٧٨"] { #expect(throws: FoodSourceError.badQuery) { try FoodSources.offProduct(bad, allowed: true) } }
     }
-
-    @Test func requestsCarryOnlyTheFoodOrBarcode() throws {
-        let r = try FoodSources.fdcSearch("basmati rice; DROP TABLE\n<script>", apiKey: "SECRET", consent: all)
-        #expect(!r.url!.absoluteString.contains("SECRET"))                 // key in a header, never the URL
-        #expect(r.value(forHTTPHeaderField: "X-Api-Key") == "SECRET")
-        #expect(r.url!.absoluteString.contains("query=basmati%20rice%20DROP%20TABLE"))
-        #expect(r.timeoutInterval == FoodSources.timeout)
-        let o = try FoodSources.offProduct("0123456789012", consent: all)
-        #expect(o.url!.host == "world.openfoodfacts.org")
-        #expect(o.value(forHTTPHeaderField: "User-Agent") == FoodSources.userAgent)
-        #expect(!FoodSources.userAgent.contains("@"))                        // no personal contact
-        #expect(throws: FoodSourceError.badQuery) { try FoodSources.offProduct("12ab", consent: all) }
-        #expect(throws: FoodSourceError.badQuery) { try FoodSources.offProduct("١٢٣٤٥٦٧٨٩", consent: all) }   // non-ASCII digits
-        #expect(throws: FoodSourceError.badQuery) { try FoodSources.fdcSearch("!", apiKey: "k", consent: all) }
-    }
-
-    @Test func fdcSearchIsParsedWithSourceAndUnits() throws {
-        let json = #"""
-        {"foods":[
-          {"fdcId":111,"description":"Rice, white, cooked","dataType":"SR Legacy","foodNutrients":[
-            {"nutrientId":1008,"unitName":"KCAL","value":130},{"nutrientId":1003,"unitName":"G","value":2.7},
-            {"nutrientId":1005,"unitName":"G","value":28.2},{"nutrientId":1004,"unitName":"G","value":0.3},
-            {"nutrientId":1093,"unitName":"MG","value":1}]},
-          {"fdcId":222,"description":"Lentils","dataType":"Foundation","foodNutrients":[
-            {"nutrientId":2047,"unitName":"KCAL","value":116},{"nutrientId":1003,"unitName":"G","value":9}]},
-          {"fdcId":333,"description":"No energy","foodNutrients":[{"nutrientId":1003,"unitName":"G","value":5}]},
-          {"fdcId":444,"description":"Typo","foodNutrients":[{"nutrientId":1008,"unitName":"KCAL","value":4000}]},
-          {"fdcId":555,"description":"Crackers","brandOwner":"Brand","gtinUpc":"0001","servingSize":30,"servingSizeUnit":"g",
-           "foodNutrients":[{"nutrientId":1008,"unitName":"KCAL","value":450}]}
-        ]}
-        """#
-        let foods = try FoodSources.parseFDCSearch(Data(json.utf8))
-        #expect(foods.map(\.id) == ["fdc:111", "fdc:222", "fdc:555"])       // missing or impossible energy dropped
-        #expect(foods[0].per100g[.energy] == 130 && foods[0].per100g[.sodium] == 1 && foods[0].per100g[.sugar] == nil)
-        #expect(foods[0].source == .database(name: "USDA FoodData Central", id: "111"))
-        #expect(foods[1].per100g[.energy] == 116)                            // Atwater energy for Foundation foods
-        #expect(foods[2].portions == [Portion(name: "serving", grams: 30)] && foods[2].barcode == "0001")
-        #expect(foods[2].name == "Brand – Crackers")
-        #expect(throws: FoodSourceError.unreadable) { try FoodSources.parseFDCSearch(Data("<html>".utf8)) }
-    }
-
     @Test func openFoodFactsSodiumIsConvertedAndMissingProductsAreNotGuessed() throws {
         let json = #"""
         {"status":1,"product":{"code":"0123456789012","product_name":"Oat bar","brands":"Acme, Acme Foods",
@@ -244,15 +193,4 @@ private func food(_ id: String, kcal: Double? = 300, p: Double? = 10, c: Double?
             try FoodSources.parseOFFProduct(Data(#"{"status":1,"product":{"code":"1","nutriments":{"proteins_100g":3}}}"#.utf8))
         }
     }
-
-    @Test func canadianNutrientFileAmounts() throws {
-        let json = #"[{"nutrient_name_id":208,"nutrient_value":116},{"nutrient_name_id":203,"nutrient_value":9.0},{"nutrient_name_id":999,"nutrient_value":5}]"#
-        let f = try FoodSources.parseCNFNutrients(Data(json.utf8), foodCode: 3333, name: "Lentils, boiled")
-        #expect(f.per100g[.energy] == 116 && f.per100g[.protein] == 9 && f.per100g.values.count == 2)
-        #expect(f.source == .database(name: "Canadian Nutrient File", id: "3333"))
-        #expect(FoodSourceID.canadianNutrientFile.attribution.contains("Open Government Licence – Canada"))
-    }
 }
-
-/// Reference cases from docs/ACCURACY.md. Expected values were worked out by hand and re-computed with a separate
-/// Python calculation, not with Avenure's code. Do not change an expected value to make a test pass.

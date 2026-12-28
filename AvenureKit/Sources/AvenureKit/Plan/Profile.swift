@@ -20,7 +20,6 @@ public struct Profile: Record {
     public var training = Training()
     public var food = FoodPreferences()
     public var savedRecipes: Set<String> = []
-    public var nutritionGoals = NutritionGoals()
     public var holder = "graphite"                               // cardholder design
     public var onboarded = false
     public init() {}
