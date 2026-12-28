@@ -168,10 +168,11 @@ public final class Database: @unchecked Sendable {
         try lock.withLock { try exec("vacuum;") }
     }
 
-    /// After signing out or switching account: the data stays on the device, and what the old account's server knew is forgotten.
+    /// After signing out, switching account or a restarted server copy: everything is sent again as new. The last agreed
+    /// version stays as the base, so an edit made since then still wins over the unchanged copy of another device.
     public func forgetServer() throws {
         try transaction {
-            try exec("delete from records where payload is null; update records set base = null, version = 0, mutation = lower(hex(randomblob(16))); delete from meta where key in ('cursor', 'account', 'synced_at');")
+            try exec("delete from records where payload is null; update records set version = 0, mutation = lower(hex(randomblob(16))); delete from meta where key in ('cursor', 'synced_at');")
         }
     }
 

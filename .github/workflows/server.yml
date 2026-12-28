@@ -1,0 +1,19 @@
+name: Server
+on:
+  push: { branches: [main], paths: ["server/**", "scripts/test-server.sh", ".github/workflows/server.yml"] }
+  pull_request: { paths: ["server/**", "scripts/test-server.sh", ".github/workflows/server.yml"] }
+permissions: { contents: read }
+concurrency: { group: "server-${{ github.ref }}", cancel-in-progress: true }
+jobs:
+  server:
+    name: Server tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+        with: { persist-credentials: false }
+      - uses: actions/setup-python@v6
+        with: { python-version: "3.14", cache: pip, cache-dependency-path: "server/requirements*.txt" }
+      - run: pip install -q -r server/requirements-dev.txt
+      - run: PATH="$(ls -d /usr/lib/postgresql/*/bin | sort -V | tail -1):$PATH" scripts/test-server.sh
+      - run: cd server && ruff check app tests && bandit -q -r app -s B105 && pip-audit -r requirements.txt

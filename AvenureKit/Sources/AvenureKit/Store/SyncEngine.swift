@@ -34,6 +34,9 @@ public struct PullPage: Codable, Equatable, Sendable {
     public init(records: [Remote], cursor: Int, more: Bool) { self.records = records; self.cursor = cursor; self.more = more }
 }
 
+/// The server's copy started over (sync was turned off and on, or a backup was restored): versions known here mean nothing now.
+public struct SyncReset: Error { public var epoch: String; public init(epoch: String) { self.epoch = epoch } }
+
 public protocol SyncTransport: Sendable {
     func push(_ changes: [Push]) async throws -> [PushResult]
     func pull(since cursor: Int) async throws -> PullPage
@@ -64,18 +67,36 @@ public enum Merge {
 }
 
 public actor SyncEngine {
-    public struct Report: Equatable, Sendable { public var pushed = 0, pulled = 0, merged = 0 }
+    public struct Report: Equatable, Sendable { public var pushed = 0, pulled = 0, merged = 0, tooLarge = 0 }
+    /// Runs one step that may change records and returns how many it changed. The app passes its own, to run the step
+    /// and refresh the screen in one go, and to refuse it (by throwing) while someone is typing.
+    public typealias Commit = @Sendable (@Sendable () throws -> Int) async throws -> Int
+    static let largest = 65_000, batch = 1_000_000      // bytes; the server refuses larger ones
     let db: Database
     let transport: any SyncTransport
-    public init(db: Database, transport: any SyncTransport) { self.db = db; self.transport = transport }
+    let commit: Commit
+    public init(db: Database, transport: any SyncTransport, commit: @escaping Commit = { try $0() }) {
+        self.db = db; self.transport = transport; self.commit = commit
+    }
 
     /// Sends everything waiting, then fetches everything new. Safe to stop at any point and run again.
     public func run() async throws -> Report {
+        for _ in 0..<3 {
+            do { return try await once() }
+            catch let reset as SyncReset { try db.transaction { try db.forgetServer(); try db.setMeta("epoch", reset.epoch) } }
+        }
+        throw DatabaseError(message: "The server's copy keeps starting over.")
+    }
+
+    private func once() async throws -> Report {
         var report = Report()
         // Each round clears the rows it was given or rebases them once, so the bound is only reached by a server
         // that keeps changing the same records.
         for _ in 0..<200 {
-            let rows = try db.pending()
+            var size = 0
+            let waiting = try db.pending(limit: .max), fits = waiting.filter { ($0.payload?.count ?? 0) <= Self.largest }
+            report.tooLarge = waiting.count - fits.count
+            let rows = fits.prefix(100).prefix { size += $0.payload?.count ?? 0; return size <= Self.batch }
             if rows.isEmpty { break }
             let results = try await transport.push(rows.map {
                 Push(kind: $0.kind, id: $0.id, mutation: $0.mutation!, baseVersion: $0.version, payload: $0.payload.map { String(decoding: $0, as: UTF8.self) })
@@ -83,19 +104,19 @@ public actor SyncEngine {
             guard results.count == rows.count else { throw DatabaseError(message: "The server's answer was incomplete.") }
             for (sent, result) in zip(rows, results) {
                 guard result.record.id == sent.id, result.record.kind == sent.kind else { throw DatabaseError(message: "The server's answer didn't match.") }
-                try db.transaction {
-                    if result.status == "applied" { try acknowledge(sent, version: result.record.version); report.pushed += 1 }
-                    else { try rebase(onto: result.record); report.merged += 1 }
-                }
+                if result.status == "applied" { try db.transaction { try acknowledge(sent, version: result.record.version) }; report.pushed += 1 }
+                else { report.merged += try await commit { [db] in try db.transaction { try Self.rebase(db, onto: result.record) }; return 1 } }
             }
         }
         while true {
             let page = try await transport.pull(since: Int(try db.meta("cursor") ?? "") ?? 0)
             // The page and the cursor commit together: an interruption repeats the page instead of skipping it.
-            try db.transaction {
-                for r in page.records where try apply(r) { report.pulled += 1 }
+            report.pulled += try await commit { [db] in try db.transaction {
+                var n = 0
+                for r in page.records where try Self.apply(db, r) { n += 1 }
                 try db.setMeta("cursor", String(page.cursor))
-            }
+                return n
+            } }
             if !page.more { break }
         }
         try db.setMeta("synced_at", String(Date.now.timeIntervalSince1970))
@@ -109,7 +130,7 @@ public actor SyncEngine {
         try db.write(now)
     }
 
-    private func rebase(onto remote: Remote) throws {
+    private static func rebase(_ db: Database, onto remote: Remote) throws {
         guard var row = try db.row(kind: remote.kind, id: remote.id) else { return }
         let theirs = remote.payload.map { Data($0.utf8) }
         let r = Merge.merge(base: row.base, mine: row.payload, theirs: theirs, mineIsNewer: row.updatedAt.timeIntervalSince1970 >= remote.updatedAt)
@@ -122,7 +143,7 @@ public actor SyncEngine {
         try db.write(row)
     }
 
-    private func apply(_ remote: Remote) throws -> Bool {
+    private static func apply(_ db: Database, _ remote: Remote) throws -> Bool {
         guard let row = try db.row(kind: remote.kind, id: remote.id) else {
             guard let p = remote.payload else { return false }
             try db.write(.init(kind: remote.kind, id: remote.id, payload: Data(p.utf8), base: Data(p.utf8), version: remote.version,
@@ -130,7 +151,7 @@ public actor SyncEngine {
             return true
         }
         guard remote.version > row.version else { return false }
-        if row.mutation != nil { try rebase(onto: remote); return true }
+        if row.mutation != nil { try rebase(db, onto: remote); return true }
         let theirs = remote.payload.map { Data($0.utf8) }
         try db.write(.init(kind: row.kind, id: row.id, payload: theirs, base: theirs, version: remote.version, mutation: nil,
                            updatedAt: Date(timeIntervalSince1970: remote.updatedAt)))
