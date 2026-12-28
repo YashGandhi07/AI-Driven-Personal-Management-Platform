@@ -1,0 +1,25 @@
+build/
+.build/
+.swiftpm/
+DerivedData/
+*.xcresult
+*.xcarchive
+*.ipa
+*.dSYM
+xcuserdata/
+*.xcuserstate
+# Signing material, secrets and private configuration
+*.p12
+*.cer
+*.mobileprovision
+*.pem
+*.key
+.env
+.env.*
+!.env.example
+Local.xcconfig
+# Python
+__pycache__/
+.venv/
+.pytest_cache/
+.DS_Store
