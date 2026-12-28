@@ -217,6 +217,39 @@ public enum Interpreter {
         return spends.first { l.firstMatch(of: try! Regex("\\b(?:\($0.1))\\b")) != nil }?.0 ?? .other
     }
 
+    public enum Intent: String, Sendable, CaseIterable { case addEvent, addReminder, move, cancel, startFocus, recordSpending }
+    /// A language model may say what kind of request it was and what it was about. Days, times, lengths and amounts
+    /// are read from the person's own words here, never from the model. nil if the two don't fit together.
+    public static func build(_ intent: Intent, about title: String, said: String, _ s: Snapshot) -> Reading? {
+        let l = said.lowercased()
+        guard l.firstMatch(of: /\b(?:all|every(?:thing)?|both) (?:of )?(?:my |the )?(?:events?|plans?|tasks?|meetings?)|\beverything\b/) == nil else { return .unsupported("I change one thing at a time. Which one do you mean?") }
+        let known = words(l), name = title.split(separator: " ").map(String.init)
+        // At least one word of the name must have been said.
+        guard name.contains(where: { !words($0).isDisjoint(with: known) }) else { return nil }
+        let w = When.read(said, now: s.now, calendar: s.calendar)
+        func item() -> Occurrence? { find(title, in: s, day: intent == .cancel ? w.day : nil) }
+        switch intent {
+        case .addEvent, .addReminder:
+            let c = category(title)
+            if intent == .addReminder {
+                return .command(.addTask(TaskItem(title: tidy(title, "Task"), due: w.date(now: s.now, calendar: s.calendar, default: w.day == nil ? nil : 9), minutes: w.minutes, createdAt: s.now)))
+            }
+            guard let start = w.date(now: s.now, calendar: s.calendar) else { return .ask("When should I add \(tidy(title, "it"))?") }
+            return (try? PlanItem(title: tidy(title, "Event"), category: c, start: start, minutes: w.minutes ?? (c == .meal ? 45 : 60), timeZone: s.calendar.timeZone.identifier, recurrence: w.recurrence, reminder: 10).validated()).map { .command(.addEvent($0)) }
+        case .move:
+            guard let o = item(), w.minuteOfDay != nil || w.day != nil || w.exact != nil else { return nil }
+            let c = s.calendar.dateComponents([.hour, .minute], from: o.start)
+            var target = w; target.day = w.day ?? s.calendar.startOfDay(for: o.start); target.minuteOfDay = w.minuteOfDay ?? (c.hour! * 60 + c.minute!)
+            return target.date(now: s.now, calendar: s.calendar).flatMap { $0 > s.now ? .command(.move(o, to: $0)) : nil }
+        case .cancel: return item().map { .command(.cancel($0)) }
+        case .startFocus: return .command(.startFocus(title: tidy(title, "Focus"), minutes: min(max(w.minutes ?? 25, 1), 240)))
+        case .recordSpending:
+            guard case .command(.addExpense(var e)) = expense(said, s) else { return nil }
+            e.title = tidy(title, "Expense"); e.category = spend(e.title)
+            return .command(.addExpense(e))
+        }
+    }
+
     private static func words(_ s: String) -> Set<String> { Set(s.lowercased().split { !$0.isLetter && !$0.isNumber }.map(String.init)).subtracting(["my", "the", "a", "an", "to", "event", "session", "at", "on", "with", "task"]) }
     static func best<T>(_ name: String, _ list: [T], _ title: (T) -> String) -> T? {
         let w = words(name)

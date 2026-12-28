@@ -19,6 +19,7 @@ public struct Reply: Equatable, Sendable {
     public var text: String
     public var proposal: Proposal?
     public var decision: Decision?
+    public init(text: String, proposal: Proposal? = nil, decision: Decision? = nil) { self.text = text; self.proposal = proposal; self.decision = decision }
     public enum Decision: Equatable, Sendable { case confirmed(Command), declined }
 }
 
@@ -37,7 +38,10 @@ public enum Assistant {
             // "make it 7" adjusts what was just proposed.
             if l.contains(/^(?:make it|actually|how about|what about|no,? |at |try )/), let c = adjusted(pending.command, text, s) { return propose(c, s) }
         }
-        switch Interpreter.read(text, s) {
+        return reply(Interpreter.read(text, s), s)
+    }
+    public static func reply(_ r: Reading, _ s: Snapshot) -> Reply? {
+        switch r {
         case .chat: return nil
         case .ask(let q): return Reply(text: q)
         case .unsupported(let why): return Reply(text: why)

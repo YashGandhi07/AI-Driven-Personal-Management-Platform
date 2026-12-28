@@ -1,7 +1,6 @@
 import AvenureKit
 import SwiftUI
 
-struct TalkView: View { var body: some View { Text("TalkView") } }
 struct SecuritySettings: View { var body: some View { Text("SecuritySettings") } }
 struct DevicesView: View { var body: some View { Text("DevicesView") } }
 struct TwoFactorView: View { var body: some View { Text("TwoFactorView") } }
