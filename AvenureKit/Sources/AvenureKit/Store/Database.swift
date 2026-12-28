@@ -4,6 +4,7 @@ import SQLite3
 
 public struct DatabaseError: Error, LocalizedError, Equatable {
     public let message: String
+    public init(message: String) { self.message = message }
     public var errorDescription: String? { message }
 }
 
@@ -138,6 +139,15 @@ public final class Database: @unchecked Sendable {
                 try query("insert into meta(key, value) values (?, ?) on conflict(key) do update set value = excluded.value", [.text(key), .text(value)])
             } else { try query("delete from meta where key = ?", [.text(key)]) }
         }
+    }
+
+    /// Values that stay on this device and are encrypted like records: the running focus session and the chat.
+    public func local<T: Codable>(_ key: String, as type: T.Type) throws -> T? {
+        guard let v = try meta("local." + key), let d = Data(base64Encoded: v) else { return nil }
+        return try Wire.decoder.decode(T.self, from: open(d))
+    }
+    public func setLocal<T: Codable>(_ key: String, _ value: T?) throws {
+        try setMeta("local." + key, try value.map { try seal(Wire.encoder.encode($0)).base64EncodedString() })
     }
 
     /// Everything stored, readable, grouped by kind.

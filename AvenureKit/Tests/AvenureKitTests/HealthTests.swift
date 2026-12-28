@@ -101,6 +101,13 @@ import Testing
     }
 }
 
+@Suite struct SpanTests {
+    @Test func overlappingSleepIsCountedOnce() {
+        func i(_ a: String, _ b: String) -> DateInterval { DateInterval(start: at("2027-01-05 " + a), end: at("2027-01-05 " + b)) }
+        #expect(Span.union([i("02:00", "05:00"), i("01:00", "04:00"), i("02:30", "03:00"), i("06:00", "07:00")]) == 5 * 3600 && Span.union([]) == nil)
+    }
+}
+
 @Suite struct FirstDayTests {
     func profile(_ g: Set<Profile.Goal>, _ change: (inout Profile) -> Void = { _ in }) -> Profile { var p = Profile(); p.goals = g; p.bed = 23 * 60; change(&p); return p }
     let tuesday = at("2027-01-05 08:00")

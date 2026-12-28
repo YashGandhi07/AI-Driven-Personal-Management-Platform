@@ -131,3 +131,12 @@ public enum WorkoutStats {
         period.buckets(now, calendar).map { b in ChartBar(start: b.start, value: Double(s.count { $0.startedAt >= b.start && $0.startedAt < b.end })) }
     }
 }
+
+public enum Span {
+    /// Total time covered, counting overlapping stretches (a watch and a phone recording the same night) once.
+    public static func union(_ list: [DateInterval]) -> TimeInterval? {
+        var total = 0.0, end = Date.distantPast
+        for i in list.sorted(by: { $0.start < $1.start }) { total += max(0, i.end.timeIntervalSince(max(i.start, end))); end = max(end, i.end) }
+        return list.isEmpty ? nil : total
+    }
+}

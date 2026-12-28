@@ -355,46 +355,6 @@ public enum FoodValidator {
     }
 }
 
-// MARK: - Goals
-
-/// The user's own daily targets. All optional and off by default: Avenure never picks a calorie number for anyone.
-public struct NutritionGoals: Codable, Sendable, Equatable {
-    public var energy: Double?
-    public var protein: Double?
-    public var water: Double?
-
-    public init(energy: Double? = nil, protein: Double? = nil, water: Double? = nil) {
-        self.energy = energy; self.protein = protein; self.water = water
-    }
-
-    public static let energyRange: ClosedRange<Double> = 800...6000
-    public static let proteinRange: ClosedRange<Double> = 10...400
-    public static let waterRange: ClosedRange<Double> = 250...8000
-    /// Below this, the goal screen suggests talking to a doctor or dietitian. It doesn't refuse: it's the user's goal.
-    public static let lowEnergyNotice: Double = 1200
-
-    /// Out-of-range numbers are refused (a slip like 20000 shouldn't become a goal).
-    public func validated() -> NutritionGoals? {
-        if let e = energy, !Self.energyRange.contains(e) { return nil }
-        if let p = protein, !Self.proteinRange.contains(p) { return nil }
-        if let w = water, !Self.waterRange.contains(w) { return nil }
-        return self
-    }
-    public var showsLowEnergyNotice: Bool { (energy ?? .infinity) < Self.lowEnergyNotice }
-}
-
-/// "Remaining" relative to the user's own goal. Over the goal is reported plainly, without judgement.
-public enum GoalProgress: Equatable, Sendable {
-    case noGoal
-    case remaining(Double)
-    case over(Double)
-
-    public static func of(consumed: Double, goal: Double?) -> GoalProgress {
-        guard let g = goal else { return .noGoal }
-        return consumed <= g ? .remaining(g - consumed) : .over(consumed - g)
-    }
-}
-
 // MARK: - History
 
 public struct NutritionDay: Sendable, Equatable, Identifiable {

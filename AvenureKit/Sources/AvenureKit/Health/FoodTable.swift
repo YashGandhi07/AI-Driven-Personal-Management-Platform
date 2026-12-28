@@ -19,6 +19,8 @@ public enum FoodTable {
     }
     public static func food(_ key: String) -> Food? { byKey[key].map(food) }
     public static func usualGrams(_ key: String) -> Double? { byKey[key]?.portion }
+    /// A first guess at an amount, for the person to correct.
+    public static func startingGrams(_ f: Food) -> Double { entries.first { food($0).id == f.id }?.portion ?? f.portions.first?.grams ?? 100 }
     public static var all: [Food] { entries.map(food).sorted { $0.name < $1.name } }
 
     /// Every word typed must start a word of the name.
