@@ -14,10 +14,10 @@ permissions:
 jobs:
   core:
     name: Core tests
-    runs-on: xcode-27
+    runs-on: macos-26
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v5
-      - run: sudo xcode-select -s /Applications/Xcode_27.2.app
+      - run: ls -d /Applications/Xcode*.app && sudo xcode-select -s "$(ls -d /Applications/Xcode_2*.app | sort -V | tail -1)" && swift --version
       - run: swift test
         working-directory: AvenureKit
