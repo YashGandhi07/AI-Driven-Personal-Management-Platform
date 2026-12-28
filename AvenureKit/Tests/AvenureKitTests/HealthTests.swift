@@ -12,7 +12,7 @@ import Testing
     }
     @Test func theStandInIsLabelledAnEstimate() { #expect(FoodTable.food("paneer")!.source.isEstimate && !FoodTable.food("rice")!.source.isEstimate) }
     @Test func searchMatchesWordStarts() {
-        #expect(FoodTable.search("cook ri").map(\.name) == ["Cooked rice", "Cooked rice noodles"] && FoodTable.search("ice").isEmpty && FoodTable.search("zzz").isEmpty)
+        #expect(FoodTable.search("cook ri").map(\.name) == ["Cooked brown rice", "Cooked rice", "Cooked rice noodles"] && FoodTable.search("ice").isEmpty && FoodTable.search("zzz").isEmpty)
     }
     @Test func photoLabelsBecomeCorrectableEstimates() {
         let r = FoodTable.estimate(from: PhotoFoodSuggestions(foods: ["rice", "curry", "omelet", "egg"], genericFoodOnly: false))
