@@ -6,7 +6,7 @@ let package = Package(
     platforms: [.iOS(.v26), .macOS(.v26)],
     products: [.library(name: "AvenureKit", targets: ["AvenureKit"])],
     targets: [
-        .target(name: "AvenureKit", linkerSettings: [.linkedLibrary("sqlite3")]),
+        .target(name: "AvenureKit", resources: [.process("Resources")], linkerSettings: [.linkedLibrary("sqlite3")]),
         .testTarget(name: "AvenureKitTests", dependencies: ["AvenureKit"]),
     ]
 )
