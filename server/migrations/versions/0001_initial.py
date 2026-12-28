@@ -89,7 +89,7 @@ create table sync_state (
 );
 create table records (
     user_id uuid not null references users(id) on delete cascade,
-    kind varchar(24) not null check (kind ~ '^[a-z]+$'),
+    kind varchar(24) not null check (kind ~ '^[a-z_]+$'),
     id uuid not null,
     version integer not null check (version > 0),
     seq bigint not null,

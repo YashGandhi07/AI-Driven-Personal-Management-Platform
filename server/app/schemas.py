@@ -103,7 +103,7 @@ class Delete(BaseModel):
 
 
 class Change(BaseModel):
-    kind: str = Field(pattern=r"^[a-z]{1,24}$")
+    kind: str = Field(pattern=r"^[a-z_]{1,24}$")
     id: uuid.UUID
     mutation: str = Field(min_length=8, max_length=64)
     baseVersion: int = Field(ge=0, le=2_000_000_000)
