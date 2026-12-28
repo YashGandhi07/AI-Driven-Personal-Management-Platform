@@ -55,6 +55,8 @@ extension Nav {
                                        "exercise": .exercise, "cook-step": .cook(Recipe.all[0], 2), "create": .account(.create), "sign-in": .account(.signIn),
                                        "review": .review(store.day(.now).filter { $0.category == .workout }.map { Change(occurrence: $0, to: $0.start.addingTimeInterval(2700), reason: "Overlaps Dinner") })]
         if let s = sheets[a[i + 1]] { sheet = s }
+        // -say "text": sends it to Talk at launch.
+        if let k = a.firstIndex(of: "-say"), a.indices.contains(k + 1) { Task { await Services.current?.talk.say(a[k + 1]) } }
     }
 }
 #endif

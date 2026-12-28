@@ -109,9 +109,10 @@ import SwiftUI
         save(i)
     }
     /// One occurrence of a repeating item is skipped; a single item is deleted.
-    func cancel(_ o: Occurrence) {
-        guard var i = item(o) else { return }
-        if i.recurrence == nil { remove(i) } else { i.skipped.insert(o.day); save(i) }
+    @discardableResult func cancel(_ o: Occurrence) -> Bool {
+        guard var i = item(o) else { return false }
+        if i.recurrence == nil { return remove(i) }
+        i.skipped.insert(o.day); return save(i)
     }
     func apply(_ changes: [Change]) -> Bool { save(Planner.apply(changes, to: items)) }
 

@@ -12,6 +12,7 @@ import UserNotifications
     let health = HealthLink()
     let alerts: Alerts
     let account: Account
+    let talk: TalkModel
     @ObservationIgnored weak var nav: Nav?
 
     init(store: Store) {
@@ -20,13 +21,35 @@ import UserNotifications
         timer = TimerModel(store: store, alerts: alerts)
         calendar = CalendarLink(store: store)
         account = Account(store: store)
+        talk = TalkModel(store: store)
         store.changed = { [weak self] in self?.alerts.planSoon(); self?.account.syncSoon() }
         UNUserNotificationCenter.current().delegate = alerts
         alerts.opened = { [weak self] in self?.open(URL(string: "avenure://" + $0)!) }
+        talk.services = self
         Services.current = self
     }
-    /// For App Intents, which start outside the view tree.
-    static weak var current: Services?
+    /// One per process: the window and Siri must see the same data.
+    private(set) static var current: Services?
+    static func open() -> Result<Services, any Error> { current.map(Result.success) ?? Result { Services(store: try Store.onDevice()) } }
+
+    /// Carries out what the person confirmed. nil when it worked, otherwise why not.
+    func perform(_ c: Command) -> String? {
+        let saved = switch c {
+        case .addEvent(let i): store.save(i)
+        case .addTask(let t): store.save(t)
+        case .move(let o, let to): store.apply([Change(occurrence: o, to: to, reason: "You asked for it")])
+        case .cancel(let o): store.cancel(o)
+        case .completeTask(let t): store.save(t.completing(at: .now))
+        case .addExpense(let e): store.save(e)
+        case .logRecipe(let id, let type):
+            Recipe.named(id).map { r in let m = r.logged(type); let ok = store.save(m); if ok { Task { await health.write(m) } }; return ok } ?? false
+        case .startFocus(let title, let minutes): { timer.start(title, minutes: minutes); return true }()
+        default: true
+        }
+        if saved { return nil }
+        let why = store.problem; store.problem = nil
+        return why ?? "That couldn't be saved."
+    }
 
     func becameActive() async {
         store.catchUp()

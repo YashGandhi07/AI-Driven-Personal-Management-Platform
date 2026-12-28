@@ -2,15 +2,15 @@ import AvenureKit
 import SwiftUI
 
 @main struct AvenureApp: App {
-    @State private var opening = Result { try Store.onDevice() }
+    @State private var opening = Services.open()
     var body: some Scene {
         WindowGroup {
             switch opening {
-            case .success(let store): Root(store: store)
+            case .success(let services): Root(services: services)
             case .failure(let e):
                 // The data is there but can't be read now (for example before the first unlock). Never start empty.
                 Screen(top: .brand) { Status(symbol: "lock.trianglebadge.exclamationmark", title: "Avenure can't open your data", text: e.localizedDescription) } bottom: {
-                    Button("Try again") { opening = Result { try Store.onDevice() } }.buttonStyle(.main)
+                    Button("Try again") { opening = Services.open() }.buttonStyle(.main)
                 }
                 .preferredColorScheme(.dark)
             }
@@ -28,6 +28,7 @@ enum Tab: String, CaseIterable, Hashable {
 
 enum Route: Hashable {
     case schedule, notifications, weather, tasks, focusHistory
+    case chat
     case progress, planner, groceries, collection(String), recipe(String), workout(UUID)
     case studio, cards, spending, budgets
     case settings, reminderSettings, accessibility, language, appearance, security, privacyAI, subscription, permissions, support, legal(String), profile
@@ -50,9 +51,9 @@ enum AccountStart { case welcome, create, signIn }
 }
 
 struct Root: View {
-    let store: Store
+    let services: Services
+    private var store: Store { services.store }
     @State private var nav = Nav()
-    @State private var services: Services
     @State private var locked = Prefs.on.bool(forKey: Prefs.lock)
     @State private var covered = false
     @AppStorage(Prefs.appearance) private var appearance = "dark"
@@ -64,8 +65,6 @@ struct Root: View {
     @Environment(\.scenePhase) private var phase
     @Environment(\.dynamicTypeSize) private var deviceSize
 
-    init(store: Store) { self.store = store; _services = State(initialValue: Services(store: store)) }
-
     var body: some View {
         ZStack {
             Ink.ground.ignoresSafeArea()
@@ -76,7 +75,7 @@ struct Root: View {
             if covered { Ink.ground.ignoresSafeArea().overlay { Mark().fill(Ink.red).frame(width: 92, height: 80) } }
         }
         .id(contrast)
-        .environment(store).environment(nav).environment(services).environment(services.timer)
+        .environment(store).environment(nav).environment(services).environment(services.timer).environment(services.talk)
         .environment(\.still, still || systemStill)
         .dynamicTypeSize(deviceText ? deviceSize : DynamicTypeSize.allCases[min(max(Int(textScale), 0), 6)])
         .preferredColorScheme(appearance == "system" ? nil : appearance == "light" ? .light : .dark)
@@ -137,6 +136,7 @@ struct Tabs: View {
         case .weather: WeatherView()
         case .tasks: TasksView()
         case .focusHistory: FocusHistoryView()
+        case .chat: ChatHistory()
         case .progress: ProgressScreen()
         case .planner: PlannerView()
         case .groceries: GroceriesView()

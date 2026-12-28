@@ -459,7 +459,7 @@ struct ReviewChanges: View {
     @Environment(Store.self) private var store
     @Environment(\.dismiss) private var dismiss
     var body: some View {
-        let day = store.day(.now).filter { o in !o.done && (o.end > .now || changes.contains { $0.id == o.id }) }
+        let day = store.day(changes.first?.occurrence.start ?? .now).filter { o in !o.done && (o.end > .now || changes.contains { $0.id == o.id }) }
         Screen("Review changes", top: .brand, note: "Avenure can update your schedule to better fit your day.") {
             Rows {
                 ForEach(day) { o in
