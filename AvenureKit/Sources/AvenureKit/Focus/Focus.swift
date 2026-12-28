@@ -16,7 +16,8 @@ public struct FocusTimer: Codable, Equatable, Sendable {
     private var phaseElapsed: Double = 0                // finished running time in this phase
     private var runningSince: Date?
 
-    public struct Segment: Codable, Equatable, Sendable { public var start: Date; public var end: Date }
+    public struct Segment: Codable, Equatable, Sendable { public var start: Date; public var end: Date
+        public init(start: Date, end: Date) { self.start = start; self.end = end } }
 
     public init(title: String, category: Category = .focus, occurrence: String? = nil, roundMinutes: Int = 25, breakMinutes: Int = 5, rounds: Int = 3, now: Date = .now) {
         self.title = title; self.category = category; self.occurrence = occurrence

@@ -217,3 +217,14 @@ import Testing
         for d in dbs { #expect(try d.pendingCount() == 0, "seed \(seed): still pending") }
     }
 }
+
+@Suite struct LocalValueTests {
+    @Test func localValuesAreEncryptedAndNeverQueued() throws {
+        let db = try freshDatabase()
+        try db.setLocal("chat", [ChatMessage(.person, "a private line")])
+        #expect(try db.local("chat", as: [ChatMessage].self)?.first?.text == "a private line")
+        #expect(try db.meta("local.chat").map { Data(base64Encoded: $0)!.range(of: Data("private".utf8)) == nil } == true)
+        #expect(try db.pendingCount() == 0)
+        try db.setLocal("chat", nil as [ChatMessage]?); #expect(try db.local("chat", as: [ChatMessage].self) == nil)
+    }
+}
