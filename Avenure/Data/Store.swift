@@ -141,7 +141,7 @@ import SwiftUI
 enum Prefs {
     static let appearance = "appearance", textScale = "textScale", deviceText = "deviceText", contrast = "contrast", still = "still", solid = "solid", captions = "captions"
     static let lock = "lock", weather = "weather.enabled", calendar = "calendar.enabled", reminders = "reminders.enabled", rules = "rules", checkIns = "checkIns"
-    static let external = "external.ai", ask = "external.ask", foodLookup = "food.lookup"
+    static let ask = "external.ask", foodLookup = "food.lookup"
     static var on: UserDefaults { .standard }
     static var reminderRules: ReminderRules {
         get { on.data(forKey: rules).flatMap { try? JSONDecoder().decode(ReminderRules.self, from: $0) } ?? ReminderRules() }

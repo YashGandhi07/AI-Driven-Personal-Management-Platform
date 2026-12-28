@@ -4,6 +4,8 @@
 <dict>
 	<key>AvenureServer</key>
 	<string>$(AVENURE_SERVER)</string>
+	<key>AvenureSupport</key>
+	<string>$(AVENURE_SUPPORT)</string>
 	<key>CFBundleURLTypes</key>
 	<array>
 		<dict>

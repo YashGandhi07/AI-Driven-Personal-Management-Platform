@@ -49,7 +49,7 @@ extension Nav {
             "schedule": (.today, .schedule), "notifications": (.today, .notifications), "weather": (.today, .weather), "tasks": (.today, .tasks), "history": (.focus, .focusHistory),
             "progress": (.health, .progress), "planner": (.health, .planner), "groceries": (.health, .groceries), "indian": (.health, .collection("Indian")), "recipe": (.health, .recipe("paneer-tikka-bowl")),
             "studio": (.wallet, .studio), "cards": (.wallet, .cards), "spending": (.wallet, .spending), "budgets": (.wallet, .budgets), "settings": (.today, .settings), "reminders": (.today, .reminderSettings),
-            "accessibility": (.today, .accessibility), "security": (.today, .security), "ai": (.today, .privacyAI), "subscription": (.today, .subscription), "delete": (.today, .deleteAccount), "permissions": (.today, .permissions)]
+            "accessibility": (.today, .accessibility), "security": (.today, .security), "ai": (.today, .privacyAI), "subscription": (.today, .subscription), "delete": (.today, .deleteAccount), "permissions": (.today, .permissions), "legal": (.today, .legal("Privacy Policy")), "support": (.today, .support), "profile": (.today, .profile)]
         if let r = routes[a[i + 1]] { open(r.0, r.1) } else if let t = Tab(rawValue: a[i + 1]) { tab = t }
         let sheets: [String: Sheet] = ["event": .event(store.items.first, nil), "new-event": .event(nil, nil), "task": .task(nil), "add-card": .card(nil), "expense": .expense(nil), "scan": .scan(.dinner), "add-meal": .addMeal(.lunch),
                                        "exercise": .exercise, "cook-step": .cook(Recipe.all[0], 2), "create": .account(.create), "sign-in": .account(.signIn),

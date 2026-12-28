@@ -8,7 +8,7 @@ struct HealthView: View {
     @Environment(Nav.self) private var nav
     var body: some View {
         Screen("Health", top: .brand) {
-            Segments(options: Part.allCases.map { ($0, $0.rawValue.capitalized) }, choice: $part)
+            Segments(options: Part.allCases.map { ($0, $0.rawValue.capitalized) }, choice: $part, lime: false)
             switch part {
             case .workout: WorkoutPart()
             case .nutrition: NutritionPart()
@@ -255,7 +255,7 @@ struct ProgressScreen: View {
         let now = Date.now, bars = WorkoutStats.bars(store.workouts, period: period, now: now), n = Int(bars.reduce(0) { $0 + $1.value })
         let i = period.interval(now, .current), list = store.workouts.filter { i.contains($0.startedAt) }.sorted { $0.startedAt > $1.startedAt }
         Screen("Progress") {
-            Segments(options: [Period.week, .month, .year].map { ($0, $0.label) }, choice: $period)
+            Segments(options: [Period.week, .month, .year].map { ($0, $0.label) }, choice: $period, lime: false)
             Text("\(n) workout\(n == 1 ? "" : "s")").font(.title.weight(.semibold))
             Bars(bars: bars, label: { period.name($0) }, value: { "\(Int($0))" }, spoken: "Workouts")
             Text("Recent sessions").font(.section)

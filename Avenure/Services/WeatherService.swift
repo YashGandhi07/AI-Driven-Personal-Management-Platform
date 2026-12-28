@@ -91,6 +91,7 @@ final class WeatherService {
             let session = URLSession(configuration: config)
             defer { session.finishTasksAndInvalidate() }
             let (data, response) = try await session.data(for: request)
+            Shared.note("Rounded location to Open-Meteo")
             guard (response as? HTTPURLResponse)?.statusCode == 200 else { throw OpenMeteo.Failure.malformed }
             let s = try OpenMeteo.decode(data, fetchedAt: Date())
             snapshot = s

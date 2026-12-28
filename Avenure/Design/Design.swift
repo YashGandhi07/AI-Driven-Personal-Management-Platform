@@ -285,7 +285,7 @@ struct Bars: View {
 
 /// The frame every screen shares: header, title, scrolling content and an optional button pinned at the bottom.
 struct Screen<Content: View, Bottom: View, Trailing: View>: View {
-    enum Top { case brand, back, backBrand }
+    enum Top { case brand, back, backBrand, centered, backCentered }
     var title: String?, top: Top, hero: String?, note: String?
     @ViewBuilder var trailing: Trailing
     @ViewBuilder var content: Content
@@ -301,12 +301,12 @@ struct Screen<Content: View, Bottom: View, Trailing: View>: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 HStack(spacing: 12) {
-                    if top != .brand { BackButton { dismiss() } }
-                    if top != .back { Brand() }
+                    if top != .brand, top != .centered { BackButton { dismiss() } }
+                    if top == .brand || top == .backBrand { Brand() }
                     Spacer(minLength: 0)
                     trailing
                 }
-                .frame(minHeight: 44).padding(.bottom, hero == nil ? 0 : 92)
+                .frame(minHeight: 44).overlay { if top == .centered || top == .backCentered { Brand() } }.padding(.bottom, hero == nil ? 0 : 92)
                 if let title { Text(title).font(.screen).accessibilityAddTraits(.isHeader) }
                 if let note { Text(note).foregroundStyle(Ink.quiet).padding(.top, -8) }
                 content

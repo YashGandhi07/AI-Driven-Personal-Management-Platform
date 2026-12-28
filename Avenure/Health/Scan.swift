@@ -33,6 +33,7 @@ enum ProductLookup {
         let r = try FoodSources.offProduct(code, allowed: Prefs.on.bool(forKey: Prefs.foodLookup))
         let s = URLSession(configuration: .ephemeral); defer { s.finishTasksAndInvalidate() }
         let (data, answer) = try await s.data(for: r)
+        Shared.note("Barcode number to Open Food Facts")
         if (answer as? HTTPURLResponse)?.statusCode == 404 { throw FoodSourceError.notFound }
         return try FoodSources.parseOFFProduct(data)
     }
@@ -198,7 +199,7 @@ struct ScanView: View {
         case .barcode:
             guard let code = await PictureReader.barcode(i) else { message = "No barcode was found. Fill the frame with it and hold still."; return }
             if let known = store.meals.flatMap(\.items).first(where: { $0.food.barcode == code })?.food { review(known) }
-            else if Prefs.on.bool(forKey: Prefs.foodLookup) { await look(code) } else { asking = code }
+            else if Prefs.on.bool(forKey: Prefs.foodLookup), Prefs.on.object(forKey: Prefs.ask) as? Bool == false { await look(code) } else { asking = code }
         case .label:
             let l = await PictureReader.label(i)
             if l.foundAnything { label = l } else { message = "The nutrition table couldn't be read. Hold the camera flat above it." }
