@@ -77,9 +77,11 @@ import SwiftUI
         for f in (try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? [] where !f.lastPathComponent.hasPrefix("avenure.sqlite") { try? FileManager.default.removeItem(at: f) }
     }
 
-    func setSync(_ on: Bool) async throws {
+    /// `ready` runs once the server agreed and before the first sync: a sheet has to close by then, because sync waits while one is open.
+    func setSync(_ on: Bool, ready: () -> Void = {}) async throws {
         if on {
             try await service().switchSync(on: true)
+            ready()
             Prefs.on.set(true, forKey: Prefs.sync); syncOn = true
             firstLoad = !store.profile.onboarded
             await sync()

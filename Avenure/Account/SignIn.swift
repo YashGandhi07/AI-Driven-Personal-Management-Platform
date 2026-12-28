@@ -27,7 +27,7 @@ struct AccountFlow: View {
                     case .resetAddress: ResetAddress(path: $path)
                     case .resetCode(let a): EnterCode(address: a, path: $path, reset: true, entered: entered)
                     case .newPassword(let a, let c): NewPassword(address: a, code: c, path: $path) { creating = false; path = [] }
-                    case .sync: SyncChoice { dismiss() }
+                    case .sync: SyncChoice { services.nav?.sheet = nil }
                     }
                 }
         }
@@ -320,12 +320,12 @@ private struct SyncChoice: View {
         } bottom: {
             Group {
                 if account.holdsAnothersData {
-                    Button("Add them to this account") { act { done(); try await account.setSync(true) } }.buttonStyle(.main)
+                    Button("Add them to this account") { act { try await account.setSync(true, ready: done) } }.buttonStyle(.main)
                     Button("Remove them from this device") { asking = true }.buttonStyle(Outline(color: Ink.redText))
                         .confirmationDialog("Remove the other account's data?", isPresented: $asking, titleVisibility: .visible) {
-                            Button("Remove and sync", role: .destructive) { act { try account.clearDevice(); done(); try await account.setSync(true) } }
+                            Button("Remove and sync", role: .destructive) { act { try account.clearDevice(); try await account.setSync(true, ready: done) } }
                         } message: { Text(account.unsent > 0 ? "\(account.unsent) changes were never sent to that account and will be lost." : "It stays in the other account.") }
-                } else { Button("Turn on sync") { act { try await account.setSync(true); done() } }.buttonStyle(.main) }
+                } else { Button("Turn on sync") { act { try await account.setSync(true, ready: done) } }.buttonStyle(.main) }
                 Button("Not now") { done() }.buttonStyle(.outline)
             }
             .disabled(act.busy)

@@ -30,6 +30,10 @@ class Journey: XCTestCase {
         let log = try String(contentsOfFile: ProcessInfo.processInfo.environment["AVENURE_LOG"] ?? "", encoding: .utf8)
         return String(try XCTUnwrap(log.matches(of: /code (\d{6})/).last).1)
     }
+    /// iOS offers to save a password as soon as the hidden field goes away.
+    func declineSaving() {
+        for a in [app, XCUIApplication(bundleIdentifier: "com.apple.springboard")] where a.buttons["Not Now"].waitForExistence(timeout: 4) { a.buttons["Not Now"].tap(); break }
+    }
     func needsServer() throws { try XCTSkipIf(server.isEmpty, "Run scripts/test-ui.sh") }
 }
 
@@ -72,9 +76,12 @@ final class SignInJourney: Journey {
         app.terminate(); launch("-keep", "-route", "password"); type("a long enough phrase", into: "New password"); tap("Save password")
         app.terminate(); launch("-keep", "-route", "settings"); tap("Sign out"); tap("Sign out"); tap("Sign in to sync")
         type(who, into: "Email"); type("not the right phrase", into: "Password"); tap("Sign in"); find("problem")
-        app.buttons["Show password"].tap()
-        let f = app.textFields["Password"]; f.tap(); f.press(forDuration: 1.2); if app.menuItems["Select All"].waitForExistence(timeout: 2) { app.menuItems["Select All"].tap() }
-        f.typeText("a long enough phrase"); tap("Sign in"); find("Sync your plans?", 15)
+        app.buttons["Show password"].tap(); declineSaving()
+        let f = app.textFields["Password"]
+        for _ in 0..<3 where !app.keyboards.firstMatch.exists { f.tap(); _ = app.keyboards.firstMatch.waitForExistence(timeout: 2) }    // a tap is lost while the dialog closes
+        f.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: "not the right phrase".count)); f.typeText("a long enough phrase"); tap("Sign in")
+        declineSaving()
+        find("Sync your plans?", 15)
     }
 
 }
