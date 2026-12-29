@@ -1,0 +1,26 @@
+{
+ "other": {
+  "right": 2166,
+  "wrong action": 8,
+  "n": 2174,
+  "right_percent": 99.6
+ },
+ "add": {
+  "right": 139,
+  "missed": 69,
+  "wrong time": 1,
+  "n": 209,
+  "right_percent": 66.5
+ },
+ "ask": {
+  "right": 126,
+  "n": 126,
+  "right_percent": 100.0
+ },
+ "remove": {
+  "right": 11,
+  "missed": 8,
+  "n": 19,
+  "right_percent": 57.9
+ }
+}

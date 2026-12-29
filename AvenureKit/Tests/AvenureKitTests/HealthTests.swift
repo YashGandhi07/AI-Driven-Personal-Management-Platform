@@ -15,8 +15,9 @@ import Testing
         #expect(FoodTable.search("cook ri").map(\.name) == ["Cooked brown rice", "Cooked rice", "Cooked rice noodles"] && FoodTable.search("ice").isEmpty && FoodTable.search("zzz").isEmpty)
     }
     @Test func photoLabelsBecomeCorrectableEstimates() {
-        let r = FoodTable.estimate(from: PhotoFoodSuggestions(foods: ["rice", "curry", "omelet", "egg"], genericFoodOnly: false))
+        let r = FoodTable.estimate(from: PhotoFoodSuggestions(foods: ["rice", "curry", "omelet", "egg"], genericFoodOnly: false, maybe: ["banana", "rice", "curry"]))
         #expect(r.items.map(\.food.name) == ["Cooked rice", "Scrambled egg"] && r.items.allSatisfy(\.isEstimate) && r.unknown == ["curry"])
+        #expect(r.maybe.count == 1 && r.maybe[0].food.name.contains("anana"))
     }
     @Test func everyPhotoLabelIsOneTheClassifierCanGive() {
         let known = Set(PhotoFood.specific.values)

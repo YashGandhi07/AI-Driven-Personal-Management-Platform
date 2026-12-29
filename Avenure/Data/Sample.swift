@@ -26,6 +26,7 @@ enum Sample {
             if at(h, day: d) < now { var m = Meal(type: .suggested(for: at(h, day: d)), eatenAt: at(h, day: d), title: recipe.name, items: recipe.foods()); m.recipe = r; s.save(m) }
         }
         for (i, r) in ["paneer-tikka-bowl", "rajma-chawal", "chickpea-salad"].enumerated() { s.save(PlannedMeal(day: c.dayKey(c.date(byAdding: .day, value: i, to: today)!), type: .dinner, recipe: r)) }
+        s.save(GroceryItem.list(for: s.planned, existing: []))
         s.save([WalletCard(nickname: "Membership", bank: "", lastFour: "", network: .membership, style: .cream, order: 0),
                 WalletCard(nickname: "Bank", bank: "Example Bank", lastFour: "4826", network: .visa, style: .olive, order: 1),
                 WalletCard(nickname: "Student ID", bank: "", lastFour: "", network: .student, style: .cream, order: 2)])
@@ -50,6 +51,7 @@ extension Nav {
             "progress": (.health, .progress), "planner": (.health, .planner), "groceries": (.health, .groceries), "indian": (.health, .collection("Indian")), "recipe": (.health, .recipe("paneer-tikka-bowl")),
             "studio": (.wallet, .studio), "cards": (.wallet, .cards), "spending": (.wallet, .spending), "budgets": (.wallet, .budgets), "settings": (.today, .settings), "reminders": (.today, .reminderSettings),
             "accessibility": (.today, .accessibility), "security": (.today, .security), "ai": (.today, .privacyAI), "subscription": (.today, .subscription), "delete": (.today, .deleteAccount), "permissions": (.today, .permissions), "legal": (.today, .legal("Privacy Policy")), "support": (.today, .support), "profile": (.today, .profile), "sync": (.today, .sync), "two-factor": (.today, .twoFactor), "devices": (.today, .devices), "passkeys": (.today, .passkeys), "password": (.today, .password)]
+        if a[i + 1] == "exercise", Services.current?.timer.workout == nil { Services.current?.timer.begin(WorkoutPlan.starter(store.profile.training)[0]) }
         if let r = routes[a[i + 1]] { open(r.0, r.1) } else if let t = Tab(rawValue: a[i + 1]) { tab = t }
         let sheets: [String: Sheet] = ["event": .event(store.items.first, nil), "new-event": .event(nil, nil), "task": .task(nil), "add-card": .card(nil), "expense": .expense(nil), "scan": .scan(.dinner), "add-meal": .addMeal(.lunch),
                                        "exercise": .exercise, "cook-step": .cook(Recipe.all[0], 2), "create": .account(.create), "sign-in": .account(.signIn),

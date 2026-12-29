@@ -10,12 +10,18 @@ public struct PhotoFoodSuggestions: Sendable, Equatable {
     public var foods: [String]
     /// True when the photo looks like food but nothing specific was recognised.
     public var genericFoodOnly: Bool
-    public var isEmpty: Bool { foods.isEmpty && !genericFoodOnly }
+    /// Less certain foods. They are offered, never added by themselves.
+    public var maybe: [String] = []
+    public var isEmpty: Bool { foods.isEmpty && maybe.isEmpty && !genericFoodOnly }
     public static let none = PhotoFoodSuggestions(foods: [], genericFoodOnly: false)
 }
 
 public enum PhotoFood {
+    /// Added to the meal, for the person to correct.
     public static let minimumConfidence: Float = 0.30
+    /// Only offered. Chosen on one half of a labelled set and scored on the other (evaluation/food.py): with 0.3 alone,
+    /// a third of the photos got no name at all.
+    public static let minimumToOffer: Float = 0.10
     public static let maxSuggestions = 4
 
     /// Food labels that name something a person could log. Living animals (goldfish), places (rice_field), objects
@@ -56,15 +62,16 @@ public enum PhotoFood {
     }
 
     public static func suggestions(_ observations: [(identifier: String, confidence: Float)]) -> PhotoFoodSuggestions {
-        let confident = observations.filter { $0.confidence.isFinite && $0.confidence >= minimumConfidence }
+        let confident = observations.filter { $0.confidence.isFinite && $0.confidence >= minimumToOffer }
             .sorted { $0.confidence > $1.confidence }
-        var names: [String] = []
+        var names: [String] = [], sure = 0
         for o in confident {
             guard let n = specific[o.identifier], !names.contains(n) else { continue }
             names.append(n)
+            if o.confidence >= minimumConfidence { sure = names.count }
             if names.count == maxSuggestions { break }
         }
         let generic = names.isEmpty && confident.contains { Self.generic.contains($0.identifier) }
-        return PhotoFoodSuggestions(foods: names, genericFoodOnly: generic)
+        return PhotoFoodSuggestions(foods: Array(names.prefix(sure)), genericFoodOnly: generic, maybe: Array(names.dropFirst(sure)))
     }
 }

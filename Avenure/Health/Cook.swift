@@ -75,7 +75,7 @@ struct RecipeView: View {
             let blocked = r.contains.intersection(store.profile.food.avoid)
             ScrollView {
                 VStack(alignment: .leading, spacing: 14) {
-                    HStack { BackButton { dismiss() }; Spacer(); Bookmark(id: id) }.foregroundStyle(.white).padding(.bottom, 210)
+                    HStack { BackButton { dismiss() }; Spacer(); Bookmark(id: id) }.padding(.bottom, 210)
                     Text(r.name).font(.screen).accessibilityAddTraits(.isHeader)
                     Text(r.summary).foregroundStyle(Ink.quiet)
                     if !blocked.isEmpty { Label("Contains \(blocked.map(\.label).sorted().joined(separator: ", ").lowercased()), which you avoid.", systemImage: "exclamationmark.triangle.fill").foregroundStyle(Ink.redText) }
@@ -96,7 +96,7 @@ struct RecipeView: View {
                     .buttonStyle(.quiet)
                 }
                 .padding(.horizontal, 20).padding(.bottom, 24).frame(maxWidth: 620).frame(maxWidth: .infinity)
-                .background(alignment: .top) { Photo(name: "recipe-" + id, symbol: "fork.knife").overlay { LinearGradient(stops: [.init(color: .black.opacity(0.35), location: 0), .init(color: .clear, location: 0.35), .init(color: Ink.ground, location: 1)], startPoint: .top, endPoint: .bottom) }.frame(height: 400).padding(.top, -70) }
+                .background(alignment: .top) { Hero(name: "recipe-" + id, symbol: "fork.knife").frame(height: 400).padding(.top, -70) }
             }
             .scrollIndicators(.hidden).background(Ink.ground).foregroundStyle(Ink.text).toolbar(.hidden)
             #if os(iOS)

@@ -9,6 +9,8 @@ import SwiftUI
     @ObservationIgnored weak var services: Services?
     private(set) var messages: [ChatMessage] = []
     private(set) var pending: Proposal?
+    /// Takes back the last change made here; gone as soon as something else is said.
+    private(set) var undo: (() -> Bool)?
     private(set) var state = State.idle
     private(set) var level: Float = 0
     private(set) var hearing = ""
@@ -27,7 +29,7 @@ import SwiftUI
         messages.append(m); messages = messages.suffix(500)
         do { try store.db.setLocal("chat", messages) } catch { store.problem = "The conversation couldn't be saved. " + error.localizedDescription }
     }
-    func clear() { messages = []; pending = nil; try? store.db.setLocal("chat", messages) }
+    func clear() { messages = []; pending = nil; undo = nil; try? store.db.setLocal("chat", messages) }
 
     /// The answer, after everything it stands for has been done.
     @discardableResult func say(_ raw: String) async -> String {
@@ -36,16 +38,22 @@ import SwiftUI
         guard !text.isEmpty else { return "" }
         let before = current
         note(ChatMessage(.person, text)); state = .thinking
+        let back = undo; undo = nil
+        if let back, text.wholeMatch(of: /(?i)(?:please )?undo(?: (?:that|it|this))?[.!]?/) != nil { return took(back()) }
         let snapshot = store.snapshot()
         var reply = Assistant.reply(to: text, pending: pending, snapshot)
         // Not a command, or one that names nothing Avenure can find: the model may understand it better.
         if case .ask = Interpreter.read(text, snapshot), let r = reply, r.proposal == nil, r.decision == nil, let better = await Conversation.hear(text, history: before, snapshot), better.proposal != nil { reply = better }
         if reply == nil { reply = await Conversation.hear(text, history: before, snapshot) ?? Reply(text: Conversation.without) }
         var out = reply!.text
-        if case .confirmed(let c) = reply!.decision, let why = services?.perform(c) { out = why }
+        if case .confirmed(let c) = reply!.decision { undo = store.undoable { if let why = services?.perform(c) { out = why } } }
         pending = reply!.proposal
         note(ChatMessage(.avenure, out)); state = .idle
         return out
+    }
+    private func took(_ ok: Bool) -> String {
+        let out = ok ? "Done, that's taken back." : "I couldn't take that back, because it was changed since."
+        note(ChatMessage(.avenure, out)); state = .idle; return out
     }
     /// The change was made on the Review changes screen.
     func reviewed() {
@@ -73,7 +81,7 @@ import SwiftUI
         }
     }
     /// Ends listening and speaking at once and starts a fresh conversation.
-    func hangUp() { call?.cancel(); listener.stop(); speaker.stop(); pending = nil; since = .now; problem = nil }
+    func hangUp() { call?.cancel(); listener.stop(); speaker.stop(); pending = nil; undo = nil; since = .now; problem = nil }
     func pause() { call?.cancel(); listener.stop(); speaker.stop() }
     func installSpeech() async { do { try await Listener.install(); problem = nil } catch { problem = .unsupported } }
 }
@@ -100,6 +108,8 @@ struct TalkView: View {
             if let p = talk.pending, talk.state == .idle || talk.state == .speaking {
                 if case .move(let o, let to) = p.command { Button { nav.sheet = .review([Change(occurrence: o, to: to, reason: "You asked for it")]) } label: { Rows { Row("Review changes", icon: "slider.horizontal.3") } }.buttonStyle(.quiet) }
                 HStack(spacing: 12) { Button("Yes") { send("yes") }.buttonStyle(.main); Button("No") { send("no") }.buttonStyle(.outline) }
+            } else if talk.undo != nil, talk.state == .idle || talk.state == .speaking {
+                Button("Undo") { send("undo") }.buttonStyle(.outline)
             } else if reply == nil, talk.state == .idle {
                 ForEach(["What's next?", "Add a task to call the bank tomorrow at 10", "Start a 25 minute focus session"], id: \.self) { s in Button { send(s) } label: { Rows { Row(s, chevron: false) } }.buttonStyle(.quiet) }
             }

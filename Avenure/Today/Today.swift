@@ -24,8 +24,8 @@ struct TodayView: View {
         let changes = Planner.proposal(day: day, now: now, dayEnd: dayEnd(now))
         return ScrollView {
             VStack(alignment: .leading, spacing: 14) {
-                HStack { Brand(); Spacer(); MoreMenu() }.foregroundStyle(.white).padding(.bottom, 172)
-                Text(greeting(now)).font(.system(size: 34, weight: .bold)).foregroundStyle(.white).shadow(color: .black.opacity(0.5), radius: 8).accessibilityAddTraits(.isHeader)
+                HStack { Brand(); Spacer(); MoreMenu() }.padding(.bottom, 172)
+                Text(greeting(now)).font(.system(size: 34, weight: .bold)).shadow(color: Ink.ground.opacity(0.5), radius: 8).accessibilityAddTraits(.isHeader)
                 HStack(spacing: 12) {
                     WeatherTile()
                     ZStack(alignment: .trailing) {
@@ -526,8 +526,8 @@ struct WeatherView: View {
         let w = services.weather, metric = store.profile.metric
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
-                HStack(spacing: 12) { BackButton { dismiss() }; Brand(); Spacer() }.foregroundStyle(.white)
-                Text("Weather").font(.screen).foregroundStyle(.white).accessibilityAddTraits(.isHeader)
+                HStack(spacing: 12) { BackButton { dismiss() }; Brand(); Spacer() }
+                Text("Weather").font(.screen).accessibilityAddTraits(.isHeader)
                 if let s = w.current {
                     VStack(alignment: .leading, spacing: 6) {
                         Label(w.placeName ?? "Your area", systemImage: "location").labelStyle(.titleAndIcon).font(.headline)
@@ -535,7 +535,7 @@ struct WeatherView: View {
                         Label(s.condition.label, systemImage: s.condition.symbol(isDay: s.isDay)).font(.headline)
                         Text("Feels like \(WeatherService.degrees(s.apparentTemperature, metric: metric))").font(.subheadline)
                     }
-                    .foregroundStyle(.white).shadow(color: .black.opacity(0.6), radius: 6).padding(.bottom, 90)
+                    .shadow(color: Ink.ground.opacity(0.6), radius: 6).padding(.bottom, 90)
                     Text("Hourly").font(.headline)
                     Card { ScrollView(.horizontal) { HStack(spacing: 20) { ForEach(s.hours, id: \.time) { h in
                         VStack(spacing: 9) { Text(h.time.formatted(.dateTime.hour())).font(.footnote); Image(systemName: WeatherCondition(code: h.code).symbol(isDay: day(h.time, s))).symbolRenderingMode(.multicolor).frame(height: 22); Text(WeatherService.degrees(h.temperature, metric: metric)).font(.subheadline.weight(.semibold)) }

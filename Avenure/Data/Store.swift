@@ -114,6 +114,22 @@ import SwiftUI
         if i.recurrence == nil { return remove(i) }
         i.skipped.insert(o.day); return save(i)
     }
+    /// Does `work` and returns how to take it back. The way back is refused if one of the entries was changed since.
+    func undoable(_ work: () -> Void) -> (() -> Bool)? {
+        let (i, t, e) = (items, tasks, expenses); work()
+        let steps = [back(i, \.items), back(t, \.tasks), back(e, \.expenses)].compactMap(\.self)
+        return steps.isEmpty ? nil : { steps.allSatisfy { $0() } }
+    }
+    private func back<T: Record & Equatable>(_ before: [T], _ list: KeyPath<Store, [T]>) -> (() -> Bool)? {
+        let after = self[keyPath: list], new = after.filter { a in !before.contains(a) }, old = before.filter { b in !after.contains(b) }
+        guard !(new.isEmpty && old.isEmpty) else { return nil }
+        let added = new.filter { n in !before.contains { $0.id == n.id } }
+        return { [unowned self] in
+            let now = self[keyPath: list]
+            guard new.allSatisfy(now.contains), old.allSatisfy({ o in new.contains { $0.id == o.id } || !now.contains { $0.id == o.id } }) else { return false }
+            return (old.isEmpty || save(old)) && (added.isEmpty || remove(added))
+        }
+    }
     func apply(_ changes: [Change]) -> Bool { save(Planner.apply(changes, to: items)) }
 
     func snapshot(now: Date = .now) -> Snapshot {

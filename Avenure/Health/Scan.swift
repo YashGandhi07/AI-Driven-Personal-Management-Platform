@@ -119,13 +119,13 @@ struct ScanView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.openURL) private var openURL
 
-    struct Draft: Hashable { var meal: Meal; var photo: Data?; var unknown: [String] }
+    struct Draft: Hashable { var meal: Meal; var photo: Data?; var maybe: [LoggedFood] = []; var unknown: [String]; func hash(into h: inout Hasher) { h.combine(meal.id) } }
 
     var body: some View {
         NavigationStack {
             Group { if allowed == false { off } else { scanner } }
                 .background(Ink.ground).foregroundStyle(Ink.text).toolbar(.hidden)
-                .navigationDestination(item: $draft) { ReviewMeal(meal: $0.meal, new: true, photo: $0.photo, unknown: $0.unknown) }
+                .navigationDestination(item: $draft) { ReviewMeal(meal: $0.meal, new: true, photo: $0.photo, maybe: $0.maybe, unknown: $0.unknown) }
                 .sheet(isPresented: Binding(get: { label != nil }, set: { if !$0 { label = nil } })) { if let l = label {
                     ManualFood(name: "", amounts: l.per100g(assumingGramsPerMillilitre: 1) ?? NutrientAmounts(), source: .label, portion: l.servingGrams.map { Portion(name: l.servingDescription ?? "serving", grams: $0) }) { f in label = nil; review(f) }.presentationBackground(Ink.ground)
                 } }
@@ -195,7 +195,7 @@ struct ScanView: View {
             let s = await PictureReader.foods(i), e = FoodTable.estimate(from: s)
             if s.isEmpty { message = "No food was recognised. Try more light and the whole plate, or add the meal by hand."; return }
             // What was seen, never a dish name that was guessed.
-            draft = Draft(meal: Meal(type: type, eatenAt: .now, title: e.items.map(\.food.name).joined(separator: ", "), items: e.items), photo: d, unknown: e.unknown)
+            draft = Draft(meal: Meal(type: type, eatenAt: .now, title: e.items.map(\.food.name).joined(separator: ", "), items: e.items), photo: d, maybe: e.maybe, unknown: e.unknown)
         case .barcode:
             guard let code = await PictureReader.barcode(i) else { message = "No barcode was found. Fill the frame with it and hold still."; return }
             if let known = store.meals.flatMap(\.items).first(where: { $0.food.barcode == code })?.food { review(known) }

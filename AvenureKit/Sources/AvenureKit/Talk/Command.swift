@@ -57,16 +57,19 @@ public enum Interpreter {
     public static func read(_ text: String, _ s: Snapshot) -> Reading {
         let raw = String(text.prefix(500)).replacing("’", with: "'").trimmingCharacters(in: .whitespacesAndNewlines)
         var t = raw.replacing(/(?i)^(?:hey |ok |okay )?avenure[,:]?\s+/, with: "")
-        t = t.replacing(/(?i)^(?:please |can you |could you |would you |will you |i want to |i'd like to |i would like to |i need to |let's |help me |just )+/, with: "")
+        t = t.replacing(/(?i)^(?:please |can you |could you |would you |will you |i want you to |i want to |i'd like to |i would like to |i need to |let's |help me |just )+/, with: "")
         t = t.replacing(/(?i)[,\s]+(?:please|thanks|thank you)[.!?]*$/, with: "")
+        // Other ways to ask for a reminder.
+        if let m = t.firstMatch(of: /(?i)[,.]?\s+(?:and |so |please )?(?:remind me|set (?:a |the )?(?:reminder|event))$/) { t = "remind me about " + t[..<m.range.lowerBound] }
+        t = t.replacing(/(?i)^(?:please )?(?:(?:be sure|remember|don't forget|you) to )?(?:remind me|be reminded|(?:send|give) me a (?:reminder|remainder)|a reminder|set (?:me )?(?:a |an |up a )?(?:reminder|remainder|notification)|(?:make|create|add) (?:an? )?(?:event )?reminder|remember(?: me)? to|tell me to|(?:let me know|notify me|notification) (?:of|about))\b/, with: "remind me")
         let l = t.lowercased()
         func starts(_ p: String) -> Bool { l.firstMatch(of: try! Regex("^(?:\(p))\\b")) != nil }
         func has(_ p: String) -> Bool { l.firstMatch(of: try! Regex("\\b(?:\(p))\\b")) != nil }
 
         // "Book coffee with Priya at 3" is a calendar entry. A table, a flight or a haircut is a booking with someone else.
-        let bookable = starts("book") && has("\\d{1,2}(?::\\d\\d)? ?(?:am|pm)|at \\d{1,2}(?::\\d\\d)?|noon") && !has("tables?|flights?|hotels?|rooms?|tickets?|uber|taxi|cab|seats?|trains?|restaurant|haircut|court")
+        let bookable = starts("book me") && !has("tickets?|flights?|tables?|hotels?|taxi|cab|uber") || starts("book") && has("meeting|appointment|\\d{1,2}(?::\\d\\d)? ?(?:am|pm)|at \\d{1,2}(?::\\d\\d)?|noon") && !has("tables?|flights?|hotels?|rooms?|tickets?|uber|taxi|cab|seats?|trains?|restaurant|haircut|court")
         // Understood and refused, said plainly instead of guessed at. "Remind me to call Sam" is a task, not a call.
-        let isNote = starts("remind|add|create|schedule|put|book me|plan|set|make|new|i have|note|block|log|complete|finish|mark|move|cancel|reschedule") || bookable
+        let isNote = starts("remind|add|create|schedule|put|plan|set|make|new|i have|note|block|log|complete|finish|mark|move|cancel|reschedule") || bookable
         if !isNote {
             if starts("pay|transfer|send money|wire|e-?transfer") || has("send .*(?:\\$|dollars|money)") { return .unsupported("I can't move money. I can record the payment as an expense.") }
             if starts("buy|order|purchase|book") { return .unsupported("I can't buy or book things. I can add a task or an event for it.") }
@@ -121,7 +124,7 @@ public enum Interpreter {
             guard let o = find(name, in: s, day: w.day) else { return .ask(missing(name)) }
             return .command(.cancel(o))
         }
-        if starts("complete|finish|mark|tick off|check off|i finished|i've finished|i did|done with") {
+        if !starts("mark (?:my|the) calendar"), starts("complete|finish|mark|tick off|check off|i finished|i've finished|i did|done with") {
             let name = t.replacing(/(?i)^(?:complete|finish|mark|tick off|check off|i finished|i've finished|i did|done with)\s+/, with: "").replacing(/(?i)\s+(?:as )?(?:done|complete|completed|finished)$/, with: "")
             guard let task = best(name, s.tasks.filter { $0.completedAt == nil }, \.title) else { return .ask("I couldn't find an open task called “\(tidy(name, "that"))”.") }
             return .command(.completeTask(task))
@@ -131,17 +134,18 @@ public enum Interpreter {
         if starts("remind me|reminder|set (?:a )?reminder|add (?:an? )?(?:new )?(?:task|to-?do|reminder)|create (?:an? )?(?:new )?(?:task|to-?do|reminder)|new (?:task|to-?do)|note to self") || has("to my (?:to-?do|task)s?(?: list)?") {
             let w = When.read(t, now: s.now, calendar: s.calendar)
             var title = w.rest.replacing(/(?i)^(?:remind me|reminder|set (?:a )?reminder|(?:add|create|new)(?: an?)?(?: new)?(?: (?:task|to-?do|reminder))?|note to self)[:,]?\s*/, with: "")
-            title = title.replacing(/(?i)\s*\b(?:to|on) my (?:to-?do|task)s?(?: list)?/, with: "").replacing(/(?i)^(?:(?:called|named|to|that|about|for)\s+)+/, with: "")
+            title = title.replacing(/(?i)\s*\b(?:to|on) my (?:to-?do|task)s?(?: list)?/, with: "").replacing(/(?i)^(?:(?:called|named|to|that|about|for|of)\s+)+(?:there is (?:an?\s+)?|i have (?:an?\s+)?)?/, with: "")
             guard !title.isEmpty else { return .ask("What should I remind you about?") }
-            let due = w.date(now: s.now, calendar: s.calendar, default: w.day == nil ? nil : 9)
+            let due = due(w, s)
             return .command(.addTask(TaskItem(title: tidy(title, "Task"), due: due, priority: has("urgent|important|asap") ? .high : .normal, minutes: w.minutes, recurrence: due == nil ? nil : w.recurrence, createdAt: s.now)))
         }
 
         // Events
-        if starts("add|create|schedule|put|book me|plan|set up|make|new|i have|block") || bookable {
+        let anEvent = has("events?|meet|meetings?|appointments?|therapist|doctor|prayer|birthday|anniversary|party|wedding|breakfast|lunch|dinner|brunch|class|lecture|interview|conference|ceremony|graduation|holiday|practice|calendar")
+        if starts("add|create|schedule|put|book me|plan|set up|make|new|i have|block") || bookable || anEvent && starts("set|i need|an?|meet|go to|i'll be|i am|i'm|i've got|we have|we're|mark|there is|there's") {
             let w = When.read(t, now: s.now, calendar: s.calendar)
             var title = w.rest.replacing(/(?i)^(?:add|create|schedule|put|book me|book|plan|set up|make|new|i have|block)\s+/, with: "")
-            title = title.replacing(/(?i)\s*\b(?:to|in|on|into) (?:my )?(?:calendar|schedule|day|plan)\b/, with: "").replacing(/(?i)^(?:(?:an?|my|the|new|event|out|time|for|called|named)\s+)+/, with: "").replacing(/(?i)\s+(?:at|on|for|from|to|in)$/, with: "")
+            title = title.replacing(/(?i)\s*\b(?:to|in|on|into) (?:my )?(?:calendar|schedule|day|plan)\b/, with: "").replacing(/(?i)^(?:set|i need|there is|there's|i've got|we have|mark)\s+/, with: "").replacing(/(?i)^my calendar\s+/, with: "").replacing(/(?i)^(?:(?:an?|my|the|new|event|entry|calendar|out|time|for|called|named|starting|that)\s+)+/, with: "").replacing(/(?i)\s+(?:at|on|for|from|to|in)$/, with: "")
             guard !title.isEmpty else { return .ask("What should I call it?") }
             guard var start = w.date(now: s.now, calendar: s.calendar) else {
                 return .ask(w.day == nil ? "When should I add \(tidy(title, "it"))?" : "What time should \(tidy(title, "it")) start?")
@@ -195,6 +199,12 @@ public enum Interpreter {
         return .command(.addExpense(e))
     }
 
+    /// A day without a time means 9:00; if that has passed today, the reminder has no time rather than one in the past.
+    private static func due(_ w: When, _ s: Snapshot) -> Date? {
+        let d = w.date(now: s.now, calendar: s.calendar, default: w.day == nil ? nil : 9)
+        return w.minuteOfDay == nil && w.exact == nil && d.map { $0 <= s.now } == true ? nil : d
+    }
+
     static func tidy(_ s: String, _ fallback: String) -> String {
         let c = s.split(whereSeparator: \.isWhitespace).joined(separator: " ").trimmingCharacters(in: CharacterSet(charactersIn: " ,.?!:;\"“”"))
         return c.isEmpty ? fallback : c.prefix(1).uppercased() + c.dropFirst().prefix(118)
@@ -225,6 +235,8 @@ public enum Interpreter {
     public static func build(_ intent: Intent, about title: String, said: String, _ s: Snapshot) -> Reading? {
         let l = said.lowercased()
         guard l.firstMatch(of: /\b(?:all|every(?:thing)?|both) (?:of )?(?:my |the )?(?:events?|plans?|tasks?|meetings?)|\beverything\b/) == nil else { return .unsupported("I change one thing at a time. Which one do you mean?") }
+        // Asking about something is not asking for it to be added.
+        if intent == .addEvent || intent == .addReminder, l.firstMatch(of: /^(?:(?:hey |ok )?avenure[,:]? )?(?:what|when|where|who|why|how|which|is|are|was|were|have you|has|did|does|do (?:i|we|you))\b/) != nil { return nil }
         let known = words(l), name = title.split(separator: " ").map(String.init)
         // At least one word of the name must have been said.
         guard name.contains(where: { !words($0).isDisjoint(with: known) }) else { return nil }
@@ -234,7 +246,7 @@ public enum Interpreter {
         case .addEvent, .addReminder:
             let c = category(title)
             if intent == .addReminder {
-                return .command(.addTask(TaskItem(title: tidy(title, "Task"), due: w.date(now: s.now, calendar: s.calendar, default: w.day == nil ? nil : 9), minutes: w.minutes, createdAt: s.now)))
+                return .command(.addTask(TaskItem(title: tidy(title, "Task"), due: due(w, s), minutes: w.minutes, createdAt: s.now)))
             }
             guard let start = w.date(now: s.now, calendar: s.calendar) else { return .ask("When should I add \(tidy(title, "it"))?") }
             return (try? PlanItem(title: tidy(title, "Event"), category: c, start: start, minutes: w.minutes ?? (c == .meal ? 45 : 60), timeZone: s.calendar.timeZone.identifier, recurrence: w.recurrence, reminder: 10).validated()).map { .command(.addEvent($0)) }
@@ -252,7 +264,7 @@ public enum Interpreter {
         }
     }
 
-    private static func words(_ s: String) -> Set<String> { Set(s.lowercased().split { !$0.isLetter && !$0.isNumber }.map(String.init)).subtracting(["my", "the", "a", "an", "to", "event", "session", "at", "on", "with", "task"]) }
+    private static func words(_ s: String) -> Set<String> { Set(s.lowercased().split { !$0.isLetter && !$0.isNumber }.map(String.init)).subtracting(["my", "the", "a", "an", "to", "event", "session", "at", "on", "with", "task", "i", "have", "scheduled", "for", "of", "next"]) }
     static func best<T>(_ name: String, _ list: [T], _ title: (T) -> String) -> T? {
         let w = words(name)
         guard !w.isEmpty else { return nil }

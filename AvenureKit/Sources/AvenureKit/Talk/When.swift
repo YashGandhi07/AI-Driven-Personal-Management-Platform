@@ -16,6 +16,43 @@ public struct When: Equatable, Sendable {
     static let weekdays = ["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"]
     static let months = ["january", "february", "march", "april", "may", "june", "july", "august", "september", "october", "november", "december"]
 
+    private static let small = ["one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve", "thirteen", "fourteen", "fifteen", "sixteen", "seventeen", "eighteen", "nineteen"]
+    private static let ordinals = ["first", "second", "third", "fourth", "fifth", "sixth", "seventh", "eighth", "ninth", "tenth", "eleventh", "twelfth", "thirteenth", "fourteenth", "fifteenth", "sixteenth", "seventeenth", "eighteenth", "nineteenth"]
+    /// "twenty first" and "twenty one" are 21.
+    private static func count(_ s: Substring) -> Int? {
+        if let n = Int(s) { return n }
+        return s.lowercased().split(whereSeparator: { $0 == " " || $0 == "-" }).reduce(Int?(0)) { sum, word in
+            let w = String(word), tens = ["twenty": 20, "thirty": 30, "forty": 40, "fifty": 50, "twentieth": 20, "thirtieth": 30][w]
+            guard let sum, let n = tens ?? small.firstIndex(of: w).map({ $0 + 1 }) ?? ordinals.firstIndex(of: w).map({ $0 + 1 }) ?? (w == "oh" ? 0 : nil) else { return nil }
+            return sum + n
+        }
+    }
+    /// Spelled-out dates and times as digits, only where a date or a time is meant: "at ten thirty", "five p. m.", "the twenty first of May",
+    /// "6th March". "The first meeting" and "two coffees" stay as they are.
+    static func digits(_ text: String) -> String {
+        func rx(_ s: String) -> Regex<AnyRegexOutput> { try! Regex(s).ignoresCase() }
+        func part(_ m: Regex<AnyRegexOutput>.Match, _ i: Int) -> Substring? { m.output[i].substring }
+        func any(_ words: some Sequence<String>) -> String { words.joined(separator: "|") }
+        let ones: String = any(small.prefix(9)), teens: String = any(small.suffix(10)), nths: String = any(ordinals.prefix(9))
+        let month: String = "(\(any(months)))", hour: String = "(\(any(small.prefix(12))))"
+        let minute: String = "((?:twenty|thirty|forty|fifty)(?:[ -](?:\(ones)))?|oh (?:\(ones))|\(teens))"
+        let day: String = "((?:twenty|thirty)[ -](?:\(ones)|\(nths))|\(any(small))|\(any(ordinals))|twentieth|thirtieth|twenty|thirty)"
+        let nth: String = "((?:twenty|thirty)[ -](?:\(nths))|\(any(ordinals))|twentieth|thirtieth)"
+        var t = text.replacing(rx("\\b([ap])\\. ?m\\b\\.?")) { m in part(m, 1)!.lowercased() + "m" }
+        t = t.replacing(rx("\\btwelve (noon|midnight)\\b")) { m in String(part(m, 1)!) }
+        t = t.replacing(rx("\\b\(hour)(?: \(minute))? ?(am|pm|o'?clock)\\b")) { m in
+            "\(count(part(m, 1)!)!)" + (part(m, 2).flatMap(count).map { String(format: ":%02d", $0) } ?? "") + (part(m, 3)!.lowercased().hasPrefix("o") ? " o'clock" : " " + part(m, 3)!)
+        }
+        t = t.replacing(rx("\\b(at|by) \(hour) \(minute)\\b(?! ?(?:minutes?|mins?|hours?))")) { m in "\(part(m, 1)!) \(count(part(m, 2)!)!)" + String(format: ":%02d", count(part(m, 3)!) ?? 0) }
+        t = t.replacing(rx("\\b(?:at |by )?(\\d{1,2}) o'?clock\\b")) { m in "at \(part(m, 1)!)" }
+        t = t.replacing(rx("\\b(?:the )?(?:\(day)|(\\d{1,2})(?:st|nd|rd|th)?)(?: of)? \(month)\\b(?! \\d)")) { m in
+            (part(m, 1).flatMap(count) ?? part(m, 2).flatMap { Int($0) }).map { "\(part(m, 3)!) \($0)" } ?? String(part(m, 0)!)
+        }
+        t = t.replacing(rx("\\b\(month) (?:the )?\(day)\\b")) { m in part(m, 2).flatMap(count).map { "\(part(m, 1)!) \($0)" } ?? String(part(m, 0)!) }
+        t = t.replacing(rx("\\bthe \(nth)(?=\\s*$|[,.]| at | from | in my | for )")) { m in count(part(m, 1)!).map { "the \($0)th" } ?? String(part(m, 0)!) }
+        return t
+    }
+
     public static func read(_ text: String, now: Date, calendar cal: Calendar) -> When {
         var w = When(rest: " " + text + " ")
         let today = cal.startOfDay(for: now)
@@ -28,6 +65,7 @@ public struct When: Equatable, Sendable {
         func rx(_ s: String) -> Regex<AnyRegexOutput> { try! Regex(s) }
         func group(_ m: Regex<AnyRegexOutput>.Match, _ i: Int) -> Substring? { i < m.output.count ? m.output[i].substring : nil }
 
+        w.rest = digits(w.rest)
         // "on Fri", "Mon at 5": short names count only where a day is meant, so "sun cream" and "sat exam" stay as they are.
         func whole(_ short: Substring) -> String { weekdays.first { $0.hasPrefix(short.lowercased().prefix(3)) }! }
         let short = "(mon|tues?|weds?|thu(?:rs?)?|fri|sat|sun)\\b\\.?"
@@ -115,14 +153,14 @@ public struct When: Equatable, Sendable {
         // Days
         var part: Int?
         take(rx("\\b(?:the )?day after tomorrow\\b")) { _ in w.day = add(2); return true }
-        take(rx("\\btomorrow\\b")) { _ in w.day = add(1); return true }
+        take(rx("\\btomorrow(?:'s)?\\b")) { _ in w.day = add(1); return true }
         take(rx("\\btonight\\b")) { _ in w.day = today; part = 20 * 60; return true }
-        take(rx("\\b(?:today|this day)\\b")) { _ in w.day = today; return true }
-        take(rx("\\b(?:in |this )?(?:the )?(morning|afternoon|evening)\\b")) { m in
+        take(rx("\\b(?:today(?:'s)?|this day)\\b")) { _ in w.day = today; return true }
+        take(rx("\\b(?:in |this |at )?(?:the )?(morning|afternoon|evening)\\b")) { m in
             switch group(m, 1)!.lowercased() { case "morning": part = 540; case "afternoon": part = 840; default: part = 1140 }
             return w.minuteOfDay != nil || w.day != nil || m.output[0].substring!.contains(" ")
         }
-        take(rx("\\b(?:on |by )?(next |this )?(sunday|monday|tuesday|wednesday|thursday|friday|saturday)s?\\b")) { m in
+        take(rx("\\b(?:on |by )?(next |this )?(sunday|monday|tuesday|wednesday|thursday|friday|saturday)(?:'?s)?\\b")) { m in
             guard w.day == nil else { return false }
             let target = weekdays.firstIndex(of: group(m, 2)!.lowercased())! + 1, now = cal.component(.weekday, from: today)
             var d = (target - now + 7) % 7
