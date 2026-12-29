@@ -63,8 +63,10 @@ public enum Interpreter {
         func starts(_ p: String) -> Bool { l.firstMatch(of: try! Regex("^(?:\(p))\\b")) != nil }
         func has(_ p: String) -> Bool { l.firstMatch(of: try! Regex("\\b(?:\(p))\\b")) != nil }
 
+        // "Book coffee with Priya at 3" is a calendar entry. A table, a flight or a haircut is a booking with someone else.
+        let bookable = starts("book") && has("\\d{1,2}(?::\\d\\d)? ?(?:am|pm)|at \\d{1,2}(?::\\d\\d)?|noon") && !has("tables?|flights?|hotels?|rooms?|tickets?|uber|taxi|cab|seats?|trains?|restaurant|haircut|court")
         // Understood and refused, said plainly instead of guessed at. "Remind me to call Sam" is a task, not a call.
-        let isNote = starts("remind|add|create|schedule|put|book me|plan|set|make|new|i have|note|block|log|complete|finish|mark|move|cancel|reschedule")
+        let isNote = starts("remind|add|create|schedule|put|book me|plan|set|make|new|i have|note|block|log|complete|finish|mark|move|cancel|reschedule") || bookable
         if !isNote {
             if starts("pay|transfer|send money|wire|e-?transfer") || has("send .*(?:\\$|dollars|money)") { return .unsupported("I can't move money. I can record the payment as an expense.") }
             if starts("buy|order|purchase|book") { return .unsupported("I can't buy or book things. I can add a task or an event for it.") }
@@ -115,7 +117,7 @@ public enum Interpreter {
         }
         if starts("cancel|delete|remove|skip|drop") {
             let w = When.read(t, now: s.now, calendar: s.calendar)
-            let name = w.rest.replacing(/(?i)^(?:cancel|delete|remove|skip|drop)\s+/, with: "")
+            let name = w.rest.replacing(/(?i)^(?:cancel|delete|remove|skip|drop)\s+/, with: "").replacing(/(?i)\s+(?:from|on|in|off) (?:my |the )?(?:calendar|schedule|day|plan)\b/, with: "")
             guard let o = find(name, in: s, day: w.day) else { return .ask(missing(name)) }
             return .command(.cancel(o))
         }
@@ -136,9 +138,9 @@ public enum Interpreter {
         }
 
         // Events
-        if starts("add|create|schedule|put|book me|plan|set up|make|new|i have|block") {
+        if starts("add|create|schedule|put|book me|plan|set up|make|new|i have|block") || bookable {
             let w = When.read(t, now: s.now, calendar: s.calendar)
-            var title = w.rest.replacing(/(?i)^(?:add|create|schedule|put|book me|plan|set up|make|new|i have|block)\s+/, with: "")
+            var title = w.rest.replacing(/(?i)^(?:add|create|schedule|put|book me|book|plan|set up|make|new|i have|block)\s+/, with: "")
             title = title.replacing(/(?i)\s*\b(?:to|in|on|into) (?:my )?(?:calendar|schedule|day|plan)\b/, with: "").replacing(/(?i)^(?:(?:an?|my|the|new|event|out|time|for|called|named)\s+)+/, with: "").replacing(/(?i)\s+(?:at|on|for|from|to|in)$/, with: "")
             guard !title.isEmpty else { return .ask("What should I call it?") }
             guard var start = w.date(now: s.now, calendar: s.calendar) else {

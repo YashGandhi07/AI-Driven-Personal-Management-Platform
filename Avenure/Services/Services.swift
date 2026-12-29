@@ -23,6 +23,10 @@ import UserNotifications
         account = Account(store: store)
         talk = TalkModel(store: store)
         store.changed = { [weak self] in self?.alerts.planSoon(); self?.account.syncSoon() }
+        // While something is being typed, an arriving change must not swap the entry underneath it.
+        account.editing = { [weak self] in guard let nav = self?.nav else { return false }; return nav.sheet != nil || nav.paths[nav.tab]?.last == .profile }
+        account.erased = { [weak self] in self?.timer.forget(); self?.talk.clear(); self?.alerts.cancelAll() }
+        account.received = { [weak self] in self?.alerts.planSoon() }
         UNUserNotificationCenter.current().delegate = alerts
         alerts.opened = { [weak self] in self?.open(URL(string: "avenure://" + $0)!) }
         talk.services = self
@@ -194,6 +198,8 @@ import UserNotifications
         Task { await alerts.add("rest", "Rest is over", "Next set", at: until, open: "health") }
     }
     func skipRest() { restUntil = nil; alerts.cancel("rest") }
+    /// Drops what is running without saving it, when all data is erased.
+    func forget() { focus = nil; workout = nil; restUntil = nil; lastFinished = nil; keep() }
     /// nil means it was thrown away.
     func finishWorkout(save: Bool) -> WorkoutSession? {
         guard var w = workout else { return nil }
@@ -228,5 +234,10 @@ enum Identity {
     }
     static var available: Bool { LAContext().canEvaluatePolicy(.deviceOwnerAuthentication, error: nil) }
     /// Biometrics first, then the device passcode, so nobody is locked out of their own data.
-    static func confirm(_ reason: String) async -> Bool { (try? await LAContext().evaluatePolicy(.deviceOwnerAuthentication, localizedReason: reason)) ?? false }
+    static func confirm(_ reason: String) async -> Bool {
+        #if DEBUG
+        if ProcessInfo.processInfo.arguments.contains("-uitest") { return true }        // no face to show in the simulator
+        #endif
+        return (try? await LAContext().evaluatePolicy(.deviceOwnerAuthentication, localizedReason: reason)) ?? false
+    }
 }

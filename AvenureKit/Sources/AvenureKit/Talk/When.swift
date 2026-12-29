@@ -28,6 +28,13 @@ public struct When: Equatable, Sendable {
         func rx(_ s: String) -> Regex<AnyRegexOutput> { try! Regex(s) }
         func group(_ m: Regex<AnyRegexOutput>.Match, _ i: Int) -> Substring? { i < m.output.count ? m.output[i].substring : nil }
 
+        // "on Fri", "Mon at 5": short names count only where a day is meant, so "sun cream" and "sat exam" stay as they are.
+        func whole(_ short: Substring) -> String { weekdays.first { $0.hasPrefix(short.lowercased().prefix(3)) }! }
+        let short = "(mon|tues?|weds?|thu(?:rs?)?|fri|sat|sun)\\b\\.?"
+        for shape in ["\\b(on |by |next |this |every |to |until )\(short)", "(\\b)\(short)(?= (?:at |morning|afternoon|evening|night|\\d))", "(day(?:,? and |, ))\(short)"] {
+            w.rest.replace(rx(shape).ignoresCase()) { m in String(group(m, 1) ?? "") + whole(group(m, 2)!) }
+        }
+
         // Repeats
         take(rx("\\bevery ?day\\b|\\bdaily\\b")) { _ in w.recurrence = Recurrence(.daily); return true }
         take(rx("\\b(?:every )?weekdays?\\b")) { _ in w.recurrence = Recurrence(.weekly, weekdays: [2, 3, 4, 5, 6]); return true }

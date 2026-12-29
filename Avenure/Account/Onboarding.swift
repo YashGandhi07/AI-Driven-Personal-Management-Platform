@@ -4,11 +4,12 @@ import SwiftUI
 
 struct Welcome: View {
     @Environment(Nav.self) private var nav
+    @Environment(Services.self) private var services
     @State private var setup = false
     var body: some View {
         @Bindable var nav = nav
         Group {
-            if setup { Onboarding { setup = false } }
+            if setup || services.account.signedIn { Onboarding { setup = false } }
             else {
                 ScrollView {
                     VStack(spacing: 16) {

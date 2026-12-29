@@ -58,7 +58,7 @@ import SwiftUI
     @discardableResult func save<T: Record>(_ records: [T]) -> Bool {
         attempt {
             #if DEBUG
-            if Self.failNextSave { Self.failNextSave = false; throw DatabaseError(message: "Test failure") }
+            if Self.failNextSave, records.count == 1, records is [PlanItem] { Self.failNextSave = false; throw DatabaseError(message: "Test failure") }
             #endif
             try db.put(records)
             for r in records { place(r) }
@@ -142,7 +142,7 @@ import SwiftUI
 enum Prefs {
     static let appearance = "appearance", textScale = "textScale", deviceText = "deviceText", contrast = "contrast", still = "still", solid = "solid", captions = "captions"
     static let lock = "lock", weather = "weather.enabled", calendar = "calendar.enabled", reminders = "reminders.enabled", rules = "rules", checkIns = "checkIns"
-    static let ask = "external.ask", foodLookup = "food.lookup"
+    static let sync = "sync", ask = "external.ask", foodLookup = "food.lookup"
     static var on: UserDefaults { .standard }
     static var reminderRules: ReminderRules {
         get { on.data(forKey: rules).flatMap { try? JSONDecoder().decode(ReminderRules.self, from: $0) } ?? ReminderRules() }

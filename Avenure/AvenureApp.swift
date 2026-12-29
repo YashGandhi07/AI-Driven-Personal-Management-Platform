@@ -32,7 +32,7 @@ enum Route: Hashable {
     case progress, planner, groceries, collection(String), recipe(String), workout(UUID)
     case studio, cards, spending, budgets
     case settings, reminderSettings, accessibility, language, appearance, security, privacyAI, subscription, permissions, support, legal(String), profile
-    case devices, twoFactor, deleteAccount
+    case devices, twoFactor, deleteAccount, sync, password, passkeys
 }
 
 enum Sheet: Identifiable {
@@ -69,6 +69,7 @@ struct Root: View {
         ZStack {
             Ink.ground.ignoresSafeArea()
             if locked { LockScreen { locked = false } }
+            else if services.account.firstLoad { LoadingDay() }
             else if !store.profile.onboarded { Welcome() }
             else { Tabs() }
             // The app switcher must not show the day, the wallet or a chat.
@@ -162,6 +163,9 @@ struct Tabs: View {
         case .devices: DevicesView()
         case .twoFactor: TwoFactorView()
         case .deleteAccount: DeleteAccountView()
+        case .sync: SyncView()
+        case .password: PasswordView()
+        case .passkeys: PasskeysView()
         }
     }
 }
