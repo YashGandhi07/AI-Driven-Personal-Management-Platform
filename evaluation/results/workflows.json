@@ -1,0 +1,42 @@
+{
+  "by_kind" : {
+    "add event" : {
+      "completed" : 240,
+      "workflows" : 240
+    },
+    "cancel" : {
+      "completed" : 120,
+      "workflows" : 120
+    },
+    "finish task" : {
+      "completed" : 120,
+      "workflows" : 120
+    },
+    "move" : {
+      "completed" : 240,
+      "workflows" : 240
+    },
+    "refuse" : {
+      "completed" : 120,
+      "workflows" : 120
+    },
+    "reminder" : {
+      "completed" : 120,
+      "workflows" : 120
+    },
+    "spending" : {
+      "completed" : 120,
+      "workflows" : 120
+    },
+    "unsupported" : {
+      "completed" : 120,
+      "workflows" : 120
+    }
+  },
+  "completed" : 1200,
+  "failures" : [
+
+  ],
+  "rate" : 1,
+  "workflows" : 1200
+}
