@@ -16,6 +16,8 @@ Cropped, resized and shaded for Avenure. Each shows the dish, or one close to it
 
 “[A woman prepares for her yoga routine](https://commons.wikimedia.org/wiki/File:A_woman_prepares_for_her_yoga_routine.jpg)” by Shixart1985, [CC BY 2.0](https://creativecommons.org/licenses/by/2.0/)
 
+“[Beef tacos - Cambridge, MA](https://commons.wikimedia.org/wiki/File:Beef_tacos_-_Cambridge,_MA.jpg)” by Daderot, [CC0](https://creativecommons.org/publicdomain/zero/1.0/)
+
 “[Chick pea salad (5045986717)](https://commons.wikimedia.org/wiki/File:Chick_pea_salad_%285045986717%29.jpg)” by Geoff Peters from Vancouver, BC, Canada, [CC BY 2.0](https://creativecommons.org/licenses/by/2.0/)
 
 “[Chicken Tikka Masala - Mohammed - Spice Of Life](https://commons.wikimedia.org/wiki/File:Chicken_Tikka_Masala_-_Mohammed_-_Spice_Of_Life.jpg)” by Andy Li, [CC0](https://creativecommons.org/publicdomain/zero/1.0/)
@@ -67,6 +69,8 @@ Cropped, resized and shaded for Avenure. Each shows the dish, or one close to it
 “[Toronto Skyline at Sunrise (8424407123)](https://commons.wikimedia.org/wiki/File:Toronto_Skyline_at_Sunrise_%288424407123%29.jpg)” by Michael from Calgary, AB, Canada, [CC BY 2.0](https://creativecommons.org/licenses/by/2.0/)
 
 “[Toronto skyline @ sunset (HDR)](https://commons.wikimedia.org/wiki/File:Toronto_skyline_@_sunset_%28HDR%29.jpg)” by Ryan, [CC BY 2.0](https://creativecommons.org/licenses/by/2.0/)
+
+“[Vegan Quinoa Bowl (44040185371)](https://commons.wikimedia.org/wiki/File:Vegan_Quinoa_Bowl_%2844040185371%29.jpg)” by Ella Olsson from Stockholm, Sweden, [CC BY 2.0](https://creativecommons.org/licenses/by/2.0/)
 
 “[Veggie Chorizo Tacos (3242209099)](https://commons.wikimedia.org/wiki/File:Veggie_Chorizo_Tacos_%283242209099%29.jpg)” by Kari Sullivan from Austin, TX, [CC BY 2.0](https://creativecommons.org/licenses/by/2.0/)
 

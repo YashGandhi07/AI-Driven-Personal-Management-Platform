@@ -153,4 +153,4 @@ PostgreSQL 18. Weather comes from Open-Meteo, foods from USDA FoodData Central a
   client and a hosted domain. Codes by text message need a paid provider.
 - No independent security audit. No measurements on a physical iPhone yet.
 - An edit that lost a conflict is stored, but there is no screen to view or restore it yet. Changes made by Talk have no undo.
-- Four of the 18 recipes have no photo yet (handvo, moong chilla, beef tacos, tofu & quinoa bowl). English is the only language.
+- Two of the 18 recipes have no photo yet (handvo and moong chilla). English is the only language.
