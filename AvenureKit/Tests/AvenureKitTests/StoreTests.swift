@@ -147,6 +147,26 @@ import Testing
         _ = try await ea.run(); _ = try await eb.run(); _ = try await ea.run()
         #expect(try a.all(TaskItem.self) == b.all(TaskItem.self))
         #expect(try b.conflictCount() == 1)
+        // Going back to the other version is an ordinary edit: it reaches the other device too.
+        let c = try #require(try b.conflicts().first)
+        #expect(c.fields == ["title"])
+        try b.settle(c, useOther: true)
+        _ = try await eb.run(); _ = try await ea.run()
+        #expect(try a.all(TaskItem.self).map(\.title) == ["From A"] && b.all(TaskItem.self).map(\.title) == ["From A"] && b.conflictCount() == 0)
+    }
+    @Test func keepingAConflictChangesNothing() throws {
+        let db = try freshDatabase(), t = TaskItem(title: "Now"); try db.put(t)
+        var o = t; o.title = "Other"
+        try db.recordConflict(kind: TaskItem.kind, id: t.id, kept: nil, other: Wire.encoder.encode(o))
+        try db.settle(db.conflicts()[0], useOther: false)
+        #expect(try db.all(TaskItem.self).map(\.title) == ["Now"] && db.conflicts().isEmpty)
+    }
+    @Test func aConflictWithADeletedEntryCanBringItBack() throws {
+        let db = try freshDatabase(), t = TaskItem(title: "Gone")
+        try db.recordConflict(kind: TaskItem.kind, id: t.id, kept: nil, other: Wire.encoder.encode(t))
+        #expect(try db.conflicts()[0].now == nil)
+        try db.settle(db.conflicts()[0], useOther: true)
+        #expect(try db.all(TaskItem.self).map(\.title) == ["Gone"])
     }
 
     @Test func aDeleteReachesTheOtherDevice() async throws {

@@ -70,6 +70,55 @@ extension Store {
 
 // MARK: - Sync
 
+/// Entries two devices changed in the same field. The newer edit is in use; the other can be put back.
+struct ConflictsView: View {
+    @Environment(Store.self) private var store
+    @State private var list: [Database.Conflict] = []
+    var body: some View {
+        Screen("Changed in two places", note: "Two devices changed the same thing. The newer edit is in use. You can keep it or go back to the other one.") {
+            if let p = store.problem { Problem(p) }
+            if list.isEmpty { Text("Nothing left to decide.").foregroundStyle(Ink.quiet) }
+            ForEach(list) { c in
+                let now = Database.Conflict.object(c.now), other = Database.Conflict.object(c.other)
+                VStack(alignment: .leading, spacing: 10) {
+                    Text((now["title"] ?? other["title"] ?? now["name"] ?? other["name"]) as? String ?? c.kind.replacingOccurrences(of: "_", with: " ").capitalized).font(.headline)
+                    Text(c.at.relative).font(.footnote).foregroundStyle(Ink.quiet)
+                    if c.now == nil || c.other == nil { Text(c.now == nil ? "Now deleted" : "The other version was deleted").foregroundStyle(Ink.quiet) }
+                    else { ForEach(c.fields, id: \.self) { f in
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(Self.label(f)).font(.footnote).foregroundStyle(Ink.quiet)
+                            Text("Now: \(Self.show(now[f], f))"); Text("Other: \(Self.show(other[f], f))")
+                        }
+                        .accessibilityElement(children: .combine)
+                    } }
+                    HStack(spacing: 12) {
+                        Button("Keep") { settle(c, false) }.buttonStyle(.main)
+                        Button("Use other") { settle(c, true) }.buttonStyle(.outline)
+                    }
+                }
+                .padding(14).frame(maxWidth: .infinity, alignment: .leading).background(Ink.card, in: .rect(cornerRadius: 14)).overlay { RoundedRectangle(cornerRadius: 14).strokeBorder(Ink.line) }
+            }
+        }
+        .onAppear(perform: load)
+    }
+    private func load() { list = (try? store.db.conflicts()) ?? [] }
+    private func settle(_ c: Database.Conflict, _ other: Bool) { store.settle(c, useOther: other); load() }
+    /// "completedAt" is shown as "Completed at".
+    static func label(_ key: String) -> String { let t = key.replacing(/([a-z])([A-Z])/) { "\($0.1) \($0.2.lowercased())" }; return t.prefix(1).uppercased() + t.dropFirst() }
+    static func show(_ v: Any?, _ key: String) -> String {
+        switch v {
+        case nil, is NSNull: "Empty"
+        case let s as String: s.isEmpty ? "Empty" : s
+        case let n as NSNumber where CFGetTypeID(n) == CFBooleanGetTypeID(): n.boolValue ? "Yes" : "No"
+        case let n as NSNumber where key.lowercased().contains("cents"): (n.doubleValue / 100).formatted(.number.precision(.fractionLength(2)))
+        case let n as NSNumber where n.doubleValue > 1_000_000_000: Date(timeIntervalSince1970: n.doubleValue).formatted(date: .abbreviated, time: .shortened)
+        case let n as NSNumber: n.doubleValue.formatted()
+        case let a as [Any]: a.count == 1 ? "1 entry" : "\(a.count) entries"
+        default: "Changed"
+        }
+    }
+}
+
 struct SyncView: View {
     @Environment(Services.self) private var services
     @Environment(Store.self) private var store
@@ -88,7 +137,7 @@ struct SyncView: View {
                             Row("Last synced", icon: "clock", value: account.lastSynced?.relative ?? "Never", chevron: false)
                             Row("Waiting to send", icon: "tray.and.arrow.up", value: String(account.unsent), chevron: false)
                         }
-                        if let n = try? store.db.conflictCount(), n > 0 { Row("Changed in two places", icon: "arrow.triangle.branch", detail: "The newest version was kept. The other one is saved on this device.", value: String(n), chevron: false) }
+                        if let n = try? store.db.conflictCount(), n > 0 { NavigationLink(value: Route.conflicts) { Row("Changed in two places", icon: "arrow.triangle.branch", detail: "See both versions", value: String(n)) }.buttonStyle(.quiet) }
                     }
                     .disabled(act.busy)
                     if account.tooLarge > 0 { Problem("\(account.tooLarge) item\(account.tooLarge == 1 ? " is" : "s are") too long to sync and only on this device. Shorten the notes.") }

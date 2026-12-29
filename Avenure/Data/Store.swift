@@ -68,6 +68,7 @@ import SwiftUI
     @discardableResult func remove<T: Record>(_ records: [T]) -> Bool {
         attempt { try db.transaction { for r in records { try db.delete(T.self, r.id) } }; try load() }
     }
+    @discardableResult func settle(_ c: Database.Conflict, useOther: Bool) -> Bool { attempt { try db.settle(c, useOther: useOther); try load() } }
     @discardableResult private func attempt(_ work: () throws -> Void) -> Bool {
         do { try work(); changed(); return true }
         catch { problem = "That couldn't be saved. " + error.localizedDescription; return false }
