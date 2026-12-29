@@ -32,21 +32,24 @@ public struct When: Equatable, Sendable {
     static func digits(_ text: String) -> String {
         func rx(_ s: String) -> Regex<AnyRegexOutput> { try! Regex(s).ignoresCase() }
         func part(_ m: Regex<AnyRegexOutput>.Match, _ i: Int) -> Substring? { m.output[i].substring }
-        let month = "(" + months.joined(separator: "|") + ")", hour = "(" + small.prefix(12).joined(separator: "|") + ")"
-        let minute = "((?:twenty|thirty|forty|fifty)(?:[ -](?:" + small.prefix(9).joined(separator: "|") + "))?|oh (?:" + small.prefix(9).joined(separator: "|") + ")|" + small.suffix(10).joined(separator: "|") + ")"
-        let day = "((?:twenty|thirty)[ -](?:" + (small.prefix(9) + ordinals.prefix(9)).joined(separator: "|") + ")|" + (small + ordinals).joined(separator: "|") + "|twentieth|thirtieth|twenty|thirty)"
+        func any(_ words: some Sequence<String>) -> String { words.joined(separator: "|") }
+        let ones: String = any(small.prefix(9)), teens: String = any(small.suffix(10)), nths: String = any(ordinals.prefix(9))
+        let month: String = "(\(any(months)))", hour: String = "(\(any(small.prefix(12))))"
+        let minute: String = "((?:twenty|thirty|forty|fifty)(?:[ -](?:\(ones)))?|oh (?:\(ones))|\(teens))"
+        let day: String = "((?:twenty|thirty)[ -](?:\(ones)|\(nths))|\(any(small))|\(any(ordinals))|twentieth|thirtieth|twenty|thirty)"
+        let nth: String = "((?:twenty|thirty)[ -](?:\(nths))|\(any(ordinals))|twentieth|thirtieth)"
         var t = text.replacing(rx("\\b([ap])\\. ?m\\b\\.?")) { m in part(m, 1)!.lowercased() + "m" }
         t = t.replacing(rx("\\btwelve (noon|midnight)\\b")) { m in String(part(m, 1)!) }
-        t = t.replacing(rx("\\b" + hour + "(?: " + minute + ")? ?(am|pm|o'?clock)\\b")) { m in
+        t = t.replacing(rx("\\b\(hour)(?: \(minute))? ?(am|pm|o'?clock)\\b")) { m in
             "\(count(part(m, 1)!)!)" + (part(m, 2).flatMap(count).map { String(format: ":%02d", $0) } ?? "") + (part(m, 3)!.lowercased().hasPrefix("o") ? " o'clock" : " " + part(m, 3)!)
         }
-        t = t.replacing(rx("\\b(at|by) " + hour + " " + minute + "\\b(?! ?(?:minutes?|mins?|hours?))")) { m in "\(part(m, 1)!) \(count(part(m, 2)!)!)" + String(format: ":%02d", count(part(m, 3)!) ?? 0) }
+        t = t.replacing(rx("\\b(at|by) \(hour) \(minute)\\b(?! ?(?:minutes?|mins?|hours?))")) { m in "\(part(m, 1)!) \(count(part(m, 2)!)!)" + String(format: ":%02d", count(part(m, 3)!) ?? 0) }
         t = t.replacing(rx("\\b(?:at |by )?(\\d{1,2}) o'?clock\\b")) { m in "at \(part(m, 1)!)" }
-        t = t.replacing(rx("\\b(?:the )?(?:" + day + "|(\\d{1,2})(?:st|nd|rd|th)?)(?: of)? " + month + "\\b(?! \\d)")) { m in
+        t = t.replacing(rx("\\b(?:the )?(?:\(day)|(\\d{1,2})(?:st|nd|rd|th)?)(?: of)? \(month)\\b(?! \\d)")) { m in
             (part(m, 1).flatMap(count) ?? part(m, 2).flatMap { Int($0) }).map { "\(part(m, 3)!) \($0)" } ?? String(part(m, 0)!)
         }
-        t = t.replacing(rx("\\b" + month + " (?:the )?" + day + "\\b")) { m in part(m, 2).flatMap(count).map { "\(part(m, 1)!) \($0)" } ?? String(part(m, 0)!) }
-        t = t.replacing(rx("\\bthe ((?:twenty|thirty)[ -](?:" + ordinals.prefix(9).joined(separator: "|") + ")|" + ordinals.joined(separator: "|") + "|twentieth|thirtieth)(?=\\s*$|[,.]| at | from | in my | for )")) { m in count(part(m, 1)!).map { "the \($0)th" } ?? String(part(m, 0)!) }
+        t = t.replacing(rx("\\b\(month) (?:the )?\(day)\\b")) { m in part(m, 2).flatMap(count).map { "\(part(m, 1)!) \($0)" } ?? String(part(m, 0)!) }
+        t = t.replacing(rx("\\bthe \(nth)(?=\\s*$|[,.]| at | from | in my | for )")) { m in count(part(m, 1)!).map { "the \($0)th" } ?? String(part(m, 0)!) }
         return t
     }
 
