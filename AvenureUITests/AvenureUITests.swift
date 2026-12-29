@@ -128,6 +128,13 @@ final class SavingJourney: Journey {
         find("Couldn't save changes"); tap("Retry")
         app.terminate(); launch("-keep", "-route", "schedule"); find("Dentist visit")
     }
+    func testTalkChangesNothingBeforeYesAndCanUndo() {
+        launch("-sample", "-route", "tasks", "-say", "remind me to water the plants tomorrow at 9")
+        XCTAssertFalse(app.staticTexts["Water the plants"].waitForExistence(timeout: 3), "saved before the answer")
+        tap("Talk")
+        tap("Yes"); tap("Undo"); find("Done, that's taken back.")
+        tap("Today"); find("Send the reading list"); XCTAssertFalse(app.staticTexts["Water the plants"].exists, "still there after undo")
+    }
     func testDeletingLocalData() {
         launch("-sample", "-route", "delete"); tap("Verify and delete"); find("Continue on this device", 10)
         app.terminate(); launch("-keep"); find("Continue on this device")

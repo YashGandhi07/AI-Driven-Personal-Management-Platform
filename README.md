@@ -56,7 +56,7 @@ flowchart LR
   B -- yes --> D[Proposed change]
   B -- no --> C[On-device model: kind and title] --> E[Dates and amounts read from your words] --> D
   D --> F{You confirm?}
-  F -- yes --> G[Saved]
+  F -- yes --> G[Saved, with undo]
   F -- no --> H[Nothing happens]
 ```
 
@@ -152,5 +152,5 @@ PostgreSQL 18. Weather comes from Open-Meteo, foods from USDA FoodData Central a
 - Sign in with Apple, Google and passkeys are written, but untested with the real services. They need a paid developer team, a Google
   client and a hosted domain. Codes by text message need a paid provider.
 - No independent security audit. No measurements on a physical iPhone yet.
-- An edit that lost a conflict is stored, but there is no screen to view or restore it yet. Changes made by Talk have no undo.
+- An edit that lost a conflict is stored, but there is no screen to view or restore it yet.
 - Two of the 18 recipes have no photo yet (handvo and moong chilla). English is the only language.
