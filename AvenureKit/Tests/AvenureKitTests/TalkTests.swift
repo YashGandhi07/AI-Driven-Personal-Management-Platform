@@ -13,7 +13,8 @@ func snapshot(_ items: [PlanItem] = [], tasks: [TaskItem] = [], now: Date = talk
     func read(_ s: String) -> When { When.read(s, now: talkNow, calendar: toronto) }
     @Test(arguments: [
         ("at 6:15 pm", "2027-01-05 18:15"), ("at 6", "2027-01-05 18:00"), ("at 11", "2027-01-05 11:00"), ("at 9", "2027-01-05 21:00"), ("tomorrow at 9", "2027-01-06 09:00"),
-        ("at 9am", "2027-01-06 09:00"), ("noon", "2027-01-05 12:00"), ("friday at 3", "2027-01-08 15:00"), ("on Fri at 3", "2027-01-08 15:00"), ("fri 3pm", "2027-01-08 15:00"), ("next tues at 8pm", "2027-01-12 20:00"), ("next tuesday at 8pm", "2027-01-12 20:00"), ("tuesday at 8pm", "2027-01-05 20:00"),
+        ("at 9am", "2027-01-06 09:00"), ("noon", "2027-01-05 12:00"), ("friday at 3", "2027-01-08 15:00"), ("at ten thirty tomorrow", "2027-01-06 10:30"), ("five p. m.", "2027-01-05 17:00"), ("on the twenty first of may at eight forty five am", "2027-05-21 08:45"), ("6th march at noon", "2027-03-06 12:00"),
+        ("april twenty at 9am", "2027-04-20 09:00"), ("twelve o'clock on saturday", "2027-01-09 12:00"), ("tomorrow's lunch at 1", "2027-01-06 13:00"), ("on Fri at 3", "2027-01-08 15:00"), ("fri 3pm", "2027-01-08 15:00"), ("next tues at 8pm", "2027-01-12 20:00"), ("next tuesday at 8pm", "2027-01-12 20:00"), ("tuesday at 8pm", "2027-01-05 20:00"),
         ("in 20 minutes", "2027-01-05 10:20"), ("in half an hour", "2027-01-05 10:30"), ("in 2 hours", "2027-01-05 12:00"), ("in an hour and a half", "2027-01-05 11:30"), ("the 20th at 14:00", "2027-01-20 14:00"), ("the 3rd at noon", "2027-02-03 12:00"),
         ("january 2 at 5pm", "2028-01-02 17:00"), ("tomorrow morning", "2027-01-06 09:00"), ("tonight", "2027-01-05 20:00"), ("tonight at 9", "2027-01-05 21:00"), ("half past six", "2027-01-05 18:30"),
         ("quarter to 8", "2027-01-05 19:45"), ("tomorrow at 07:05", "2027-01-06 07:05"), ("at midnight", "2027-01-06 00:00"), ("from 1 to 2:30 pm", "2027-01-05 13:00"), ("11 to 1pm", "2027-01-05 11:00")])
@@ -54,6 +55,9 @@ func snapshot(_ items: [PlanItem] = [], tasks: [TaskItem] = [], now: Date = talk
         guard case .command(.addTask(let t)) = read("Remind me to call mom tomorrow at 5") else { Issue.record("not a task"); return }
         #expect(t.title == "Call mom" && t.due.map { clock($0) } == "2027-01-06 17:00")
     }
+    @Test(arguments: [("remind me about the picnic on friday", "The picnic"), ("don't forget to remind me of my brother's birthday on april twenty", "My brother's birthday"), ("send me a reminder to pick up my dog at one p. m.", "Pick up my dog"), ("I have an appointment tomorrow, remind me", "Appointment"), ("i want you to remind me to take my rain coat", "Take my rain coat")])
+    func remindersAreAskedForInManyWays(text: String, title: String) { guard case .command(.addTask(let t)) = read(text) else { Issue.record("\(text): \(read(text))"); return }; #expect(t.title == title) }
+    @Test func theFirstMeetingIsNotADate() { #expect(When.digits("prepare the first meeting and two coffees") == "prepare the first meeting and two coffees") }
     @Test func aTaskWithoutADateIsFine() { guard case .command(.addTask(let t)) = read("add a task to renew my passport") else { Issue.record("not a task"); return }; #expect(t.title == "Renew my passport" && t.due == nil) }
     @Test(arguments: [("spent 12.50 on lunch", 1250, SpendCategory.food, "Lunch"), ("I paid $18.40 for uber", 1840, .transport, "Uber"), ("log $42.18 at Whole Foods", 4218, .groceries, "Whole Foods"), ("add expense 900 rent", 90_000, .housing, "Rent"), ("spent 1,200 dollars on a flight", 120_000, .travel, "Flight")])
     func recordsSpending(text: String, cents: Int, c: SpendCategory, title: String) {

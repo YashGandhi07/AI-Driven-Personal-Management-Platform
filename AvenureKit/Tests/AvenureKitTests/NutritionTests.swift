@@ -151,9 +151,9 @@ private func food(_ id: String, kcal: Double? = 300, p: Double? = 10, c: Double?
 @Suite struct PhotoFoodTests {
     @Test func onlyConfidentSpecificFoodsAreSuggested() {
         let s = PhotoFood.suggestions([("rice", 0.82), ("curry", 0.61), ("food", 0.95), ("naan", 0.31), ("table", 0.9),
-                                       ("samosa", 0.12), ("goldfish", 0.7), ("rice", 0.5)])
+                                       ("samosa", 0.12), ("goldfish", 0.7), ("rice", 0.5), ("fig", 0.08)])
         #expect(s.foods == ["rice", "curry", "naan"])        // no duplicates, no non-food, nothing under 30 %
-        #expect(!s.genericFoodOnly)
+        #expect(s.maybe == ["samosa"] && !s.genericFoodOnly)
     }
 
     @Test func genericFoodIsReportedAsSuch() {

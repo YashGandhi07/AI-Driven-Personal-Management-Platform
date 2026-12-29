@@ -343,11 +343,13 @@ extension Screen where Trailing == EmptyView, Bottom == EmptyView {
 }
 
 struct Hero: View {
-    let name: String
-    @AppStorage("solid") private var solid = false         // Reduce transparency: a darker, plainer picture behind text
+    let name: String; var symbol = "building.2"
+    @AppStorage("solid") private var solid = false         // Reduce transparency: a plainer picture behind text
+    @Environment(\.colorScheme) private var scheme
     var body: some View {
-        Photo(name: name, symbol: "building.2").overlay(Color.black.opacity(solid ? 0.55 : 0))
-            .overlay { LinearGradient(stops: [.init(color: .black.opacity(0.45), location: 0), .init(color: .clear, location: 0.4), .init(color: Ink.ground.opacity(0.7), location: 0.8), .init(color: Ink.ground, location: 1)], startPoint: .top, endPoint: .bottom) }
+        Photo(name: name, symbol: symbol).overlay(Ink.ground.opacity(solid ? 0.55 : 0))
+            // The clock and the text on top follow the appearance, so the fade does too.
+            .overlay { LinearGradient(stops: [.init(color: Ink.ground.opacity(scheme == .light ? 0.8 : 0.45), location: 0), .init(color: Ink.ground.opacity(scheme == .light ? 0.3 : 0), location: 0.4), .init(color: Ink.ground.opacity(0.7), location: 0.8), .init(color: Ink.ground, location: 1)], startPoint: .top, endPoint: .bottom) }
     }
 }
 

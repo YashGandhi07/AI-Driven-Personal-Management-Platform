@@ -35,13 +35,13 @@ public enum FoodTable {
 
     /// A starting point from what the photo classifier saw: known foods at their usual portion, always marked as an
     /// estimate. A label without measured values is returned by name so the person can add it.
-    public static func estimate(from s: PhotoFoodSuggestions) -> (items: [LoggedFood], unknown: [String]) {
-        var items: [LoggedFood] = [], unknown: [String] = []
-        for label in s.foods {
-            guard let e = byLabel[label] else { unknown.append(label); continue }
-            guard !items.contains(where: { $0.food.id == "table:" + e.key }) else { continue }
-            if let i = try? LoggedFood(food: food(e), amount: .mass(e.portion, .gram), portionIsEstimated: true) { items.append(i) }
+    public static func estimate(from s: PhotoFoodSuggestions) -> (items: [LoggedFood], maybe: [LoggedFood], unknown: [String]) {
+        var items: [LoggedFood] = [], maybe: [LoggedFood] = [], unknown: [String] = []
+        for (n, label) in (s.foods + s.maybe).enumerated() {
+            guard let e = byLabel[label] else { if n < s.foods.count { unknown.append(label) }; continue }
+            guard !(items + maybe).contains(where: { $0.food.id == "table:" + e.key }) else { continue }
+            if let i = try? LoggedFood(food: food(e), amount: .mass(e.portion, .gram), portionIsEstimated: true) { if n < s.foods.count { items.append(i) } else { maybe.append(i) } }
         }
-        return (items, unknown)
+        return (items, maybe, unknown)
     }
 }

@@ -186,6 +186,7 @@ extension Recipe {
 struct ReviewMeal: View {
     @State private var meal: Meal
     let new: Bool; let photo: Data?; let unknown: [String]
+    @State private var maybe: [LoggedFood]
     @State private var adding = false
     @State private var asking = false
     @State private var message: String?
@@ -193,7 +194,7 @@ struct ReviewMeal: View {
     @Environment(Services.self) private var services
     @Environment(Nav.self) private var nav
     @Environment(\.dismiss) private var dismiss
-    init(meal: Meal, new: Bool = false, photo: Data? = nil, unknown: [String] = []) { _meal = State(initialValue: meal); self.new = new; self.photo = photo; self.unknown = unknown }
+    init(meal: Meal, new: Bool = false, photo: Data? = nil, maybe: [LoggedFood] = [], unknown: [String] = []) { _maybe = State(initialValue: maybe); _meal = State(initialValue: meal); self.new = new; self.photo = photo; self.unknown = unknown }
     var body: some View {
         Screen("Review meal") {
             Group {
@@ -213,6 +214,12 @@ struct ReviewMeal: View {
                 }
                 .padding(.leading, 14).background(Ink.card, in: .rect(cornerRadius: 14)).overlay { RoundedRectangle(cornerRadius: 14).strokeBorder(Ink.line) }
             }
+            if !maybe.isEmpty {
+                Text("Is any of this on the plate?").font(.headline)
+                ForEach(maybe) { i in
+                    Button { meal.items.append(i); maybe.removeAll { $0.id == i.id } } label: { Label { Text(i.food.name) } icon: { Image(systemName: "plus.circle").foregroundStyle(Ink.limeText) } }.buttonStyle(.outline).accessibilityLabel("Add \(i.food.name)")
+                }
+            }
             if meal.isEstimate { Text("Sizes from a photo or a recipe are estimates. Changing an amount marks it as checked by you.").font(.footnote).foregroundStyle(Ink.quiet) }
             Button { adding = true } label: { Label { Text("Add ingredient") } icon: { Image(systemName: "plus.circle").foregroundStyle(Ink.limeText) } }.buttonStyle(.outline)
             Picked("Meal", MealType.allCases.filter { $0 != .other }.map { ($0, $0.label) }, $meal.type)
@@ -231,6 +238,7 @@ struct ReviewMeal: View {
         if let x = try? LoggedFood(id: i.id, food: i.food, amount: .mass(max(1, i.grams + (up ? step : -step)), .gram), portionIsEstimated: false) { meal.items[n] = x }
     }
     private func save() {
+        if meal.title.allSatisfy(\.isWhitespace) { meal.title = meal.items.map(\.food.name).joined(separator: ", ") }
         do {
             let ok = try FoodValidator.validated(meal, now: .now)
             guard store.save(ok) else { return }

@@ -6,7 +6,7 @@ cd "$(dirname "$0")/../server"
 dir=$(mktemp -d "${TMPDIR:-/tmp}/avenure-db.XXXXXX"); port=${AVENURE_TEST_PORT:-5544}
 trap 'pg_ctl -D "$dir/data" -m immediate stop >/dev/null 2>&1; rm -rf "$dir"' EXIT
 initdb -D "$dir/data" -U avenure --auth=trust >/dev/null
-pg_ctl -D "$dir/data" -o "-p $port -k $dir -c listen_addresses=127.0.0.1 -c fsync=off" -w start >/dev/null
+pg_ctl -D "$dir/data" -o "-p $port -k $dir -c listen_addresses=127.0.0.1 -c fsync=${AVENURE_FSYNC:-off}" -w start >/dev/null
 psql -q -h 127.0.0.1 -p "$port" -U avenure postgres -c "create role avenure_app login nosuperuser nobypassrls" -c "create database avenure_test"
 export AVENURE_TEST_OWNER_URL="postgresql+psycopg://avenure@127.0.0.1:$port/avenure_test" AVENURE_TEST_APP_URL="postgresql+psycopg://avenure_app@127.0.0.1:$port/avenure_test"
 py=.venv/bin/python; [ -x $py ] || py=python3
