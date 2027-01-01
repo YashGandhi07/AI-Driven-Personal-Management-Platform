@@ -64,7 +64,7 @@ flowchart LR
 
 A change is saved on the device first and sent when there is a connection. The server answers only after the database has
 committed. If two devices changed the same record, the fields are merged; if both changed the same field, the newer edit wins and the other
-is stored on the device.
+is kept, and you can go back to it.
 
 ```mermaid
 sequenceDiagram
@@ -148,11 +148,14 @@ To run the server with Docker: `scripts/new-secrets.sh > server/.env`, then `doc
 Swift 6, SwiftUI, Foundation Models, Vision, Speech, HealthKit, EventKit and App Intents. Python, FastAPI, SQLAlchemy, Alembic and
 PostgreSQL 18. Weather comes from Open-Meteo, foods from USDA FoodData Central and Open Food Facts.
 
+## Read more
+
+[Learning guide](docs/LEARNING.md) · [Threat model](docs/SECURITY.md) · [Evaluation](docs/EVALUATION.md) · [Audit](docs/AUDIT.md) · [App Store preparation](docs/RELEASE.md)
+
 ## Known limits
 
 - The operator of the server can read synced data, because the server holds the key. [The threat model](docs/SECURITY.md) explains why.
 - Sign in with Apple, Google and passkeys are written, but untested with the real services. They need a paid developer team, a Google
   client and a hosted domain. Codes by text message need a paid provider.
 - No independent security audit. No measurements on a physical iPhone yet.
-- An edit that lost a conflict is stored, but there is no screen to view or restore it yet.
 - Two of the 18 recipes have no photo yet (handvo and moong chilla). English is the only language.

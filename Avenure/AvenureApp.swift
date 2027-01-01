@@ -32,7 +32,7 @@ enum Route: Hashable {
     case progress, planner, groceries, collection(String), recipe(String), workout(UUID)
     case studio, cards, spending, budgets
     case settings, reminderSettings, accessibility, language, appearance, security, privacyAI, subscription, permissions, support, legal(String), profile
-    case devices, twoFactor, deleteAccount, sync, password, passkeys
+    case devices, twoFactor, deleteAccount, sync, conflicts, password, passkeys
 }
 
 enum Sheet: Identifiable {
@@ -164,6 +164,7 @@ struct Tabs: View {
         case .twoFactor: TwoFactorView()
         case .deleteAccount: DeleteAccountView()
         case .sync: SyncView()
+        case .conflicts: ConflictsView()
         case .password: PasswordView()
         case .passkeys: PasskeysView()
         }

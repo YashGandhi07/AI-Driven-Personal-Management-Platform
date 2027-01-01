@@ -118,9 +118,40 @@ public final class Database: @unchecked Sendable {
     }
 
     /// A copy of the version that lost a same-field conflict, so nothing is overwritten silently.
-    func recordConflict(kind: String, id: UUID, kept: Data?, other: Data?) throws {
+    public func recordConflict(kind: String, id: UUID, kept: Data?, other: Data?) throws {
         try query("insert into conflicts(kind, record, kept, other, at) values (?, ?, ?, ?, ?)",
                   [.text(kind), .text(id.uuidString), .blob(try kept.map(seal)), .blob(try other.map(seal)), .real(Date.now.timeIntervalSince1970)])
+    }
+
+    /// An entry changed in two places: what it is now, and the version that lost. A nil payload means deleted.
+    public struct Conflict: Identifiable, Sendable, Equatable {
+        public var id: Int, kind: String, record: UUID, now: Data?, other: Data?, at: Date
+        /// The fields that differ, in alphabetical order.
+        public var fields: [String] {
+            let (a, b) = (Self.object(now), Self.object(other))
+            return Set(a.keys).union(b.keys).filter { !((a[$0] as? NSObject) == (b[$0] as? NSObject)) }.sorted()
+        }
+        public static func object(_ d: Data?) -> [String: Any] { d.flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] } ?? [:] }
+    }
+    public func conflicts() throws -> [Conflict] {
+        try lock.withLock {
+            var out: [Conflict] = []
+            try query("""
+            select c.id, c.kind, c.record, r.payload, c.other, c.at from conflicts c
+            left join records r on r.kind = c.kind and r.id = c.record order by c.at desc, c.id desc
+            """, []) { s in
+                out.append(Conflict(id: Int(sqlite3_column_int64(s, 0)), kind: String(cString: sqlite3_column_text(s, 1)), record: UUID(uuidString: String(cString: sqlite3_column_text(s, 2)))!,
+                                    now: try Self.blob(s, 3).map(self.open), other: try Self.blob(s, 4).map(self.open), at: Date(timeIntervalSince1970: sqlite3_column_double(s, 5))))
+            }
+            return out
+        }
+    }
+    /// Ends a conflict: the entry stays as it is, or becomes the other version, which then syncs like any edit.
+    public func settle(_ c: Conflict, useOther: Bool, now: Date = .now) throws {
+        try transaction {
+            if useOther { try change(kind: c.kind, id: c.record, payload: c.other, now: now) }
+            try query("delete from conflicts where id = ?", [.int(c.id)])
+        }
     }
 
     // MARK: Meta, export, erase
