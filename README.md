@@ -14,7 +14,7 @@ Screenshots are from the iPhone simulator with sample entries. Photo credits are
 ## The problem
 
 Planning a day usually takes several apps that don't know about each other, and most of them keep your data on their servers.
-Avenure puts the parts together: a workout that overlaps dinner is noticed and a better time is suggested. It works without an
+Avenure is my attempt to put the parts together: a workout that overlaps dinner is noticed and a better time is suggested. It works without an
 account and without a connection.
 
 ## What it does
@@ -98,6 +98,8 @@ sequenceDiagram
 
 ### Database
 
+The main tables:
+
 ```mermaid
 erDiagram
   users ||--o{ sessions : has
@@ -113,7 +115,7 @@ people's rows even if a query forgets to filter.
 
 ## Results
 
-Measured by me, on a Mac, with the scripts in [`evaluation`](evaluation). [How, and what the numbers don't show](docs/EVALUATION.md).
+I measured these on a Mac, with the scripts in [`evaluation`](evaluation). [How, and what the numbers don't show](docs/EVALUATION.md).
 
 | Measured | Result |
 |----------|--------|
